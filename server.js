@@ -25,29 +25,37 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
-// Public RSS feeds mapped to the 7 floating section islands
+// Public RSS feeds mapped to the 7 floating section islands (multiple sources for rich fresh rotation)
 const SECTION_FEEDS = {
   world: [
     'https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en',
     'https://feeds.bbci.co.uk/news/world/rss.xml',
+    'https://www.thehindu.com/news/international/feeder/default.rss',
+    'https://www.aljazeera.com/xml/rss/all.xml',
   ],
   politics: [
     'https://news.google.com/rss/search?q=global+politics+OR+India+politics&hl=en-IN&gl=IN&ceid=IN:en',
+    'https://www.thehindu.com/news/national/feeder/default.rss',
   ],
   games: [
     'https://news.google.com/rss/search?q=video+games+OR+cricket+news&hl=en-IN&gl=IN&ceid=IN:en',
+    'https://news.google.com/rss/search?q=India+cricket+match+OR+IPL+OR+PS5+PC+games&hl=en-IN&gl=IN&ceid=IN:en',
   ],
   india: [
     'https://news.google.com/rss/headlines/section/topic/NATION?hl=en-IN&gl=IN&ceid=IN:en',
+    'https://www.thehindu.com/news/national/feeder/default.rss',
   ],
   markets: [
     'https://news.google.com/rss/search?q=Sensex+Nifty+stock+market+India&hl=en-IN&gl=IN&ceid=IN:en',
+    'https://news.google.com/rss/search?q=NSE+BSE+Indian+economy+business&hl=en-IN&gl=IN&ceid=IN:en',
   ],
   bullion: [
     'https://news.google.com/rss/search?q=gold+silver+rate+India+USD+INR&hl=en-IN&gl=IN&ceid=IN:en',
+    'https://news.google.com/rss/search?q=gold+price+silver+price+rupee+dollar&hl=en-IN&gl=IN&ceid=IN:en',
   ],
   movies: [
     'https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en',
+    'https://news.google.com/rss/search?q=Bollywood+Hollywood+South+cinema+OTT+release&hl=en-IN&gl=IN&ceid=IN:en',
   ],
 };
 
@@ -169,6 +177,7 @@ function parseRssItems(xml, sectionId, limit = 8) {
     if (!title || title.length < 12) continue;
 
     const meta = classifyLiveArticle(sectionId, title);
+    const parsedTime = new Date(pubDate).getTime();
     items.push({
       id: `${sectionId}-live-${items.length}-${Date.now().toString(36)}`,
       title,
@@ -179,6 +188,7 @@ function parseRssItems(xml, sectionId, limit = 8) {
       ...(meta.column ? { column: meta.column } : {}),
       region: sectionId === 'india' ? 'India' : 'Global',
       time: formatRelativeTime(pubDate),
+      publishedMs: Number.isNaN(parsedTime) ? 0 : parsedTime,
       url: link || '#',
       isLive: true,
     });
@@ -196,15 +206,23 @@ function formatRelativeTime(dateStr) {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+function withCacheBust(url) {
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}_cb=${Date.now()}`;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 6500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       ...options,
+      redirect: 'follow',
       signal: controller.signal,
       headers: {
-        'User-Agent': 'NewS-Global-AI-Edition/1.0',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 14) NewS-Global-AI/2.0',
+        'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
         ...(options.headers || {}),
       },
     });
@@ -216,23 +234,35 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
 
 async function fetchSectionLive(sectionId) {
   const urls = SECTION_FEEDS[sectionId] || [];
-  for (const url of urls) {
-    try {
-      const res = await fetchWithTimeout(url, {}, 5500);
-      if (!res.ok) continue;
+  const results = await Promise.allSettled(
+    urls.map(async (url) => {
+      const res = await fetchWithTimeout(withCacheBust(url), {}, 6000);
+      if (!res.ok) return [];
       const xml = await res.text();
-      const parsed = parseRssItems(xml, sectionId, 8);
-      if (parsed.length >= 3) return parsed;
-    } catch {
-      // Try next feed URL
+      return parseRssItems(xml, sectionId, 32);
+    })
+  );
+
+  // Merge, deduplicate by normalized headline, and sort newest-first
+  const seen = new Set();
+  const merged = [];
+  for (const r of results) {
+    if (r.status !== 'fulfilled') continue;
+    for (const item of r.value) {
+      const key = item.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 64);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
     }
   }
-  return null;
+
+  merged.sort((a, b) => (b.publishedMs || 0) - (a.publishedMs || 0));
+  return merged.length >= 3 ? merged.slice(0, 56) : null;
 }
 
 async function fetchLiveFx() {
   try {
-    const res = await fetchWithTimeout('https://open.er-api.com/v6/latest/USD', {}, 5000);
+    const res = await fetchWithTimeout(withCacheBust('https://open.er-api.com/v6/latest/USD'), {}, 5000);
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.rates?.INR) return null;
@@ -250,16 +280,29 @@ async function fetchLiveFx() {
   }
 }
 
-let cachedPayload = null;
-let cachedAt = 0;
-const CACHE_TTL_MS = 2 * 60 * 1000;
+function sliceBatch(pool, page = 0, pageSize = 8) {
+  if (!pool || !pool.length) return [];
+  if (pool.length <= pageSize) return pool;
+  const totalPages = Math.ceil(pool.length / pageSize);
+  const safePage = ((page % totalPages) + totalPages) % totalPages;
+  const start = safePage * pageSize;
+  const batch = pool.slice(start, start + pageSize);
+  if (batch.length < pageSize) {
+    return [...batch, ...pool.slice(0, pageSize - batch.length)];
+  }
+  return batch;
+}
 
-async function buildNewsPayload(forceRefresh = false, onlySection = null) {
-  if (!forceRefresh && !onlySection && cachedPayload && Date.now() - cachedAt < CACHE_TTL_MS) {
-    return { ...cachedPayload, cached: true };
+let cachedPoolPayload = null;
+let cachedAt = 0;
+const CACHE_TTL_MS = 60 * 1000;
+
+async function buildNewsPayload(forceRefresh = false, onlySection = null, page = 0) {
+  if (!forceRefresh && !onlySection && cachedPoolPayload && Date.now() - cachedAt < CACHE_TTL_MS) {
+    return formatPagedResponse(cachedPoolPayload, page, true);
   }
 
-  const snapshot = structuredClone(INITIAL_SNAPSHOT);
+  const base = cachedPoolPayload && onlySection ? structuredClone(cachedPoolPayload) : structuredClone(INITIAL_SNAPSHOT);
   const targets = onlySection && SECTION_FEEDS[onlySection] ? [onlySection] : Object.keys(SECTION_FEEDS);
 
   const [sectionResults, liveFx] = await Promise.all([
@@ -268,51 +311,74 @@ async function buildNewsPayload(forceRefresh = false, onlySection = null) {
   ]);
 
   let liveSections = 0;
-  const freshTicker = [];
-  for (const [id, liveItems] of sectionResults) {
-    if (liveItems && liveItems.length) {
+  for (const [id, pool] of sectionResults) {
+    if (pool && pool.length) {
       liveSections += 1;
-      const target = snapshot.sections[id];
+      const target = base.sections[id];
       if (target) {
-        // Keep curated lead image and merge fresh live items at the top
-        const existingLead = target.articles?.[0];
-        if (existingLead?.image) {
-          liveItems[0].image = existingLead.image;
-        }
-        target.articles = liveItems;
+        const existingLeadImg = INITIAL_SNAPSHOT.sections[id]?.articles?.[0]?.image;
+        target.pool = pool;
+        target.leadImage = existingLeadImg || null;
         target.sourceMode = 'live';
-        target.aiSummary = liveItems.slice(0, 3).map((a) => `${a.title} — ${a.source}`);
-        freshTicker.push({
-          section: id,
-          label: id === 'markets' ? 'SENSEX' : id === 'bullion' ? 'BULLION' : id === 'movies' ? 'CINEMA' : id.toUpperCase(),
-          text: liveItems[0].title,
-        });
       }
     }
   }
 
-  if (freshTicker.length >= 3) {
-    snapshot.ticker = [...freshTicker, ...snapshot.ticker.slice(0, 4)];
+  if (liveFx && base.sections.bullion) {
+    base.sections.bullion.currencies = liveFx;
+    base.sections.bullion.fxLive = true;
   }
 
-  if (liveFx && snapshot.sections.bullion) {
-    snapshot.sections.bullion.currencies = liveFx;
-    snapshot.sections.bullion.fxLive = true;
-  }
+  base.updatedAt = new Date().toISOString();
+  base.liveSections = Object.values(base.sections).filter((s) => s.sourceMode === 'live').length;
+  base.totalSections = Object.keys(SECTION_FEEDS).length;
+  base.mode = base.liveSections > 0 ? 'live' : 'snapshot';
 
-  const payload = {
-    updatedAt: new Date().toISOString(),
-    mode: liveSections > 0 ? 'live' : 'snapshot',
-    liveSections,
-    totalSections: Object.keys(SECTION_FEEDS).length,
-    ...snapshot,
-  };
-
-  if (!onlySection) {
-    cachedPayload = payload;
+  if (!onlySection || !cachedPoolPayload) {
+    cachedPoolPayload = base;
     cachedAt = Date.now();
   }
-  return payload;
+
+  return formatPagedResponse(base, page, false);
+}
+
+function formatPagedResponse(source, page = 0, cached = false) {
+  const out = structuredClone(source);
+  const freshTicker = [];
+  let totalPool = 0;
+
+  for (const id of out.sectionOrder || Object.keys(out.sections)) {
+    const sec = out.sections[id];
+    if (!sec) continue;
+    const pool = sec.pool || sec.articles || [];
+    const pageSize = id === 'bullion' ? 4 : 8;
+    const batch = sliceBatch(pool, page, pageSize);
+    if (sec.leadImage && batch[0]) {
+      batch[0] = { ...batch[0], image: sec.leadImage };
+    }
+    sec.articles = batch;
+    sec.poolSize = pool.length;
+    sec.page = pool.length > pageSize ? (page % Math.ceil(pool.length / pageSize)) + 1 : 1;
+    sec.totalPages = Math.max(1, Math.ceil(pool.length / pageSize));
+    sec.aiSummary = batch.slice(0, 3).map((a) => `${a.title} — ${a.source}`);
+    totalPool += pool.length;
+    if (batch[0]) {
+      freshTicker.push({
+        section: id,
+        label: id === 'markets' ? 'SENSEX' : id === 'bullion' ? 'BULLION' : id === 'movies' ? 'CINEMA' : id.toUpperCase(),
+        text: batch[0].title,
+      });
+    }
+    delete sec.pool;
+  }
+
+  if (freshTicker.length >= 3) {
+    out.ticker = freshTicker;
+  }
+  out.batchPage = page + 1;
+  out.totalPoolSize = totalPool;
+  out.cached = cached;
+  return out;
 }
 
 async function generateAiBrief(sectionTitle, articles, apiKey) {
@@ -409,7 +475,8 @@ const server = http.createServer(async (req, res) => {
     if (reqUrl.pathname === '/api/news' && req.method === 'GET') {
       const refresh = reqUrl.searchParams.get('refresh') === '1';
       const section = reqUrl.searchParams.get('section') || null;
-      const payload = await buildNewsPayload(refresh, section);
+      const page = Math.max(0, parseInt(reqUrl.searchParams.get('page') || '0', 10) || 0);
+      const payload = await buildNewsPayload(refresh, section, page);
       return sendJson(res, 200, payload);
     }
 

@@ -23,10 +23,16 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -37,25 +43,33 @@ public class MainActivity extends Activity {
     static {
         SECTION_FEEDS.put("world", new String[]{
             "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en",
-            "https://feeds.bbci.co.uk/news/world/rss.xml"
+            "https://feeds.bbci.co.uk/news/world/rss.xml",
+            "https://www.thehindu.com/news/international/feeder/default.rss",
+            "https://www.aljazeera.com/xml/rss/all.xml"
         });
         SECTION_FEEDS.put("politics", new String[]{
-            "https://news.google.com/rss/search?q=global+politics+OR+India+politics&hl=en-IN&gl=IN&ceid=IN:en"
+            "https://news.google.com/rss/search?q=global+politics+OR+India+politics&hl=en-IN&gl=IN&ceid=IN:en",
+            "https://www.thehindu.com/news/national/feeder/default.rss"
         });
         SECTION_FEEDS.put("games", new String[]{
-            "https://news.google.com/rss/search?q=video+games+OR+cricket+news&hl=en-IN&gl=IN&ceid=IN:en"
+            "https://news.google.com/rss/search?q=video+games+OR+cricket+news&hl=en-IN&gl=IN&ceid=IN:en",
+            "https://news.google.com/rss/search?q=India+cricket+match+OR+IPL+OR+PS5+PC+games&hl=en-IN&gl=IN&ceid=IN:en"
         });
         SECTION_FEEDS.put("india", new String[]{
-            "https://news.google.com/rss/headlines/section/topic/NATION?hl=en-IN&gl=IN&ceid=IN:en"
+            "https://news.google.com/rss/headlines/section/topic/NATION?hl=en-IN&gl=IN&ceid=IN:en",
+            "https://www.thehindu.com/news/national/feeder/default.rss"
         });
         SECTION_FEEDS.put("markets", new String[]{
-            "https://news.google.com/rss/search?q=Sensex+Nifty+stock+market+India&hl=en-IN&gl=IN&ceid=IN:en"
+            "https://news.google.com/rss/search?q=Sensex+Nifty+stock+market+India&hl=en-IN&gl=IN&ceid=IN:en",
+            "https://news.google.com/rss/search?q=NSE+BSE+Indian+economy+business&hl=en-IN&gl=IN&ceid=IN:en"
         });
         SECTION_FEEDS.put("bullion", new String[]{
-            "https://news.google.com/rss/search?q=gold+silver+rate+India+USD+INR&hl=en-IN&gl=IN&ceid=IN:en"
+            "https://news.google.com/rss/search?q=gold+silver+rate+India+USD+INR&hl=en-IN&gl=IN&ceid=IN:en",
+            "https://news.google.com/rss/search?q=gold+price+silver+price+rupee+dollar&hl=en-IN&gl=IN&ceid=IN:en"
         });
         SECTION_FEEDS.put("movies", new String[]{
-            "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en"
+            "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en",
+            "https://news.google.com/rss/search?q=Bollywood+Hollywood+South+cinema+OTT+release&hl=en-IN&gl=IN&ceid=IN:en"
         });
     }
 
@@ -74,7 +88,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
         webView.addJavascriptInterface(new NativeBridge(), "NewSAndroid");
 
@@ -155,6 +169,7 @@ public class MainActivity extends Activity {
                     JSONObject sectionsJson = new JSONObject();
                     JSONArray freshTicker = new JSONArray();
                     int liveCount = 0;
+                    int totalPool = 0;
 
                     String[] targets;
                     if (onlySection != null && !onlySection.isEmpty() && SECTION_FEEDS.containsKey(onlySection)) {
@@ -164,9 +179,10 @@ public class MainActivity extends Activity {
                     }
 
                     for (String secId : targets) {
-                        JSONArray items = fetchSectionLive(secId);
+                        JSONArray items = fetchSectionLivePool(secId);
                         if (items != null && items.length() > 0) {
                             liveCount++;
+                            totalPool += items.length();
                             sectionsJson.put(secId, items);
                             JSONObject lead = items.getJSONObject(0);
                             JSONObject tick = new JSONObject();
@@ -183,6 +199,7 @@ public class MainActivity extends Activity {
                     }
 
                     result.put("liveSections", liveCount);
+                    result.put("totalPoolSize", totalPool);
                     result.put("sections", sectionsJson);
                     result.put("ticker", freshTicker);
                     if (fxList != null) {
@@ -197,8 +214,9 @@ public class MainActivity extends Activity {
                         null
                     ));
                 } catch (Exception e) {
+                    final String err = JSONObject.quote(e.getMessage() == null ? "Network error" : e.getMessage());
                     runOnUiThread(() -> webView.evaluateJavascript(
-                        "if(window.__onNativeNews){window.__onNativeNews({liveSections:0,sections:{}});}",
+                        "if(window.__onNativeNews){window.__onNativeNews({liveSections:0,sections:{},error:" + err + "});}",
                         null
                     ));
                 }
@@ -206,44 +224,87 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String httpGet(String urlStr, int timeoutMs) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-        conn.setRequestMethod("GET");
-        conn.setConnectTimeout(timeoutMs);
-        conn.setReadTimeout(timeoutMs);
-        conn.setRequestProperty("User-Agent", "NewS-Global-AI-Android/1.0");
-        int code = conn.getResponseCode();
-        if (code < 200 || code >= 300) {
-            conn.disconnect();
-            throw new Exception("HTTP " + code);
-        }
-        BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
-        StringBuilder sb = new StringBuilder();
-        String line;
-        while ((line = reader.readLine()) != null) {
-            sb.append(line).append('\n');
-        }
-        reader.close();
-        conn.disconnect();
-        return sb.toString();
+    private String withCacheBust(String url) {
+        return url + (url.contains("?") ? "&" : "?") + "_cb=" + System.currentTimeMillis();
     }
 
-    private JSONArray fetchSectionLive(String sectionId) {
+    // Explicitly follows HTTP 301/302/303/307/308 redirects (required for Google News topic RSS URLs)
+    private String httpGet(String urlStr, int timeoutMs) throws Exception {
+        String currentUrl = urlStr;
+        for (int hop = 0; hop < 5; hop++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+            conn.setUseCaches(false);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) NewS-Global-AI/2.0");
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            conn.setRequestProperty("Pragma", "no-cache");
+
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) throw new Exception("Empty redirect");
+                currentUrl = new URL(new URL(currentUrl), loc).toString();
+                continue;
+            }
+            if (code < 200 || code >= 300) {
+                conn.disconnect();
+                throw new Exception("HTTP " + code);
+            }
+            BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            reader.close();
+            conn.disconnect();
+            return sb.toString();
+        }
+        throw new Exception("Too many redirects");
+    }
+
+    // Fetches ALL sources per section, deduplicates, sorts newest-first, returns up to 48 fresh stories
+    private JSONArray fetchSectionLivePool(String sectionId) {
         String[] urls = SECTION_FEEDS.get(sectionId);
         if (urls == null) return null;
+
+        List<JSONObject> merged = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+
         for (String url : urls) {
             try {
-                String xml = httpGet(url, 6500);
-                JSONArray items = parseRss(xml, sectionId, 8);
-                if (items.length() >= 3) return items;
+                String xml = httpGet(withCacheBust(url), 7000);
+                JSONArray items = parseRss(xml, sectionId, 30);
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject obj = items.getJSONObject(i);
+                    String key = obj.optString("title").toLowerCase(Locale.US).replaceAll("[^a-z0-9]+", " ").trim();
+                    if (key.length() > 64) key = key.substring(0, 64);
+                    if (!key.isEmpty() && seen.add(key)) {
+                        merged.add(obj);
+                    }
+                }
             } catch (Exception ignored) {}
         }
-        return null;
+
+        if (merged.isEmpty()) return null;
+
+        Collections.sort(merged, (a, b) -> Long.compare(b.optLong("publishedMs", 0), a.optLong("publishedMs", 0)));
+
+        JSONArray out = new JSONArray();
+        int cap = Math.min(merged.size(), 48);
+        for (int i = 0; i < cap; i++) {
+            out.put(merged.get(i));
+        }
+        return out;
     }
 
     private JSONArray fetchLiveFx() {
         try {
-            String raw = httpGet("https://open.er-api.com/v6/latest/USD", 5500);
+            String raw = httpGet(withCacheBust("https://open.er-api.com/v6/latest/USD"), 5500);
             JSONObject json = new JSONObject(raw);
             JSONObject rates = json.optJSONObject("rates");
             if (rates == null || !rates.has("INR")) return null;
@@ -272,6 +333,33 @@ public class MainActivity extends Activity {
 
     private double round2(double v) {
         return Math.round(v * 100.0) / 100.0;
+    }
+
+    private long parsePubDateMs(String pubDate) {
+        if (pubDate == null || pubDate.isEmpty()) return 0;
+        String[] formats = {
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEE, dd MMM yyyy HH:mm:ss Z",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        };
+        for (String fmt : formats) {
+            try {
+                SimpleDateFormat sdf = new SimpleDateFormat(fmt, Locale.US);
+                sdf.setTimeZone(TimeZone.getTimeZone("GMT"));
+                Date d = sdf.parse(pubDate.trim());
+                if (d != null) return d.getTime();
+            } catch (Exception ignored) {}
+        }
+        return 0;
+    }
+
+    private String formatRelative(long ms) {
+        if (ms <= 0) return "Live";
+        long mins = Math.max(1, (System.currentTimeMillis() - ms) / 60000L);
+        if (mins < 60) return mins + "m ago";
+        long hrs = mins / 60;
+        if (hrs < 24) return hrs + "h ago";
+        return new SimpleDateFormat("d MMM", Locale.US).format(new Date(ms));
     }
 
     private String decodeHtml(String s) {
@@ -310,6 +398,7 @@ public class MainActivity extends Activity {
             String title = extractTag(block, "title");
             String source = extractTag(block, "source");
             String link = extractTag(block, "link");
+            String pubDate = extractTag(block, "pubDate");
             String rawDesc = extractTag(block, "description");
 
             if (title.contains(" - ")) {
@@ -330,13 +419,15 @@ public class MainActivity extends Activity {
                 summary = rawDesc.length() > 220 ? rawDesc.substring(0, 217).trim() + "…" : rawDesc;
             }
 
+            long pubMs = parsePubDateMs(pubDate);
             JSONObject obj = new JSONObject();
             obj.put("id", sectionId + "-apk-" + (idx++) + "-" + Long.toString(stamp, 36));
             obj.put("title", title);
             obj.put("summary", summary);
             obj.put("source", source.isEmpty() ? "Live Wire" : source);
             obj.put("region", "india".equals(sectionId) ? "India" : "Global");
-            obj.put("time", "Live");
+            obj.put("publishedMs", pubMs);
+            obj.put("time", formatRelative(pubMs));
             obj.put("url", link.isEmpty() ? "#" : link);
             obj.put("isLive", true);
 

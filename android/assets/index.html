@@ -444,7 +444,16 @@ button, input, select {
 }
 
 .island.refreshing {
-  opacity: 0.72;
+  opacity: 0.6;
+}
+
+.island.flash-in {
+  animation: islandFadeIn 0.35s ease;
+}
+
+@keyframes islandFadeIn {
+  from { opacity: 0.55; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .island-header {
@@ -2576,6 +2585,35 @@ function setSyncUI(mode, text) {
   label.textContent = text;
 }
 
+function slicePoolBatch(pool = [], page = 0, pageSize = 8) {
+  if (!pool.length) return [];
+  if (pool.length <= pageSize) return [...pool];
+  const totalPages = Math.ceil(pool.length / pageSize);
+  const safePage = ((page % totalPages) + totalPages) % totalPages;
+  const start = safePage * pageSize;
+  const batch = pool.slice(start, start + pageSize);
+  if (batch.length < pageSize) {
+    return [...batch, ...pool.slice(0, pageSize - batch.length)];
+  }
+  return batch;
+}
+
+function applyNativeBatch(sectionId, pool, page) {
+  const target = state.data.sections[sectionId];
+  if (!target || !pool?.length) return false;
+  const pageSize = sectionId === 'bullion' ? 4 : 8;
+  const batch = slicePoolBatch(pool, page, pageSize).map((item) => ({ ...item }));
+  const existingLeadImg = INITIAL_SNAPSHOT.sections[sectionId]?.articles?.[0]?.image;
+  if (existingLeadImg && batch[0]) batch[0].image = existingLeadImg;
+  target.articles = batch;
+  target.sourceMode = 'live';
+  target.poolSize = pool.length;
+  target.page = pool.length > pageSize ? ((page % Math.ceil(pool.length / pageSize)) + 1) : 1;
+  target.totalPages = Math.max(1, Math.ceil(pool.length / pageSize));
+  target.aiSummary = batch.slice(0, 3).map((a) => `${a.title} — ${a.source}`);
+  return true;
+}
+
 async function refreshNews({ section = null, silent = false } = {}) {
   const btn = $('btn-refresh-all');
   btn.classList.add('loading');
@@ -2584,25 +2622,51 @@ async function refreshNews({ section = null, silent = false } = {}) {
     if (island) island.classList.add('refreshing');
   }
 
+  // Advance batch page on every manual refresh so user always sees fresh headlines
+  if (!state.pageBySection) state.pageBySection = {};
+  if (!state.livePools) state.livePools = {};
+  if (typeof state.globalPage !== 'number') state.globalPage = 0;
+
+  let nextPage = 0;
+  if (!silent) {
+    if (section) {
+      state.pageBySection[section] = (state.pageBySection[section] || 0) + 1;
+      nextPage = state.pageBySection[section];
+    } else {
+      state.globalPage += 1;
+      nextPage = state.globalPage;
+      for (const id of state.data.sectionOrder) state.pageBySection[id] = nextPage;
+    }
+  } else {
+    nextPage = section ? (state.pageBySection[section] || 0) : state.globalPage;
+  }
+
   // Native Android APK bridge: fetch live RSS & FX on Java background thread (no CORS limits)
   if (window.NewSAndroid && typeof window.NewSAndroid.refreshNews === 'function') {
     window.__onNativeNews = (payload) => {
       let upgraded = false;
+      const freshTicker = [];
       if (payload?.sections) {
         for (const [secId, liveItems] of Object.entries(payload.sections)) {
-          const target = state.data.sections[secId];
-          if (target && Array.isArray(liveItems) && liveItems.length) {
-            const existingLead = target.articles?.[0];
-            if (existingLead?.image) liveItems[0].image = existingLead.image;
-            target.articles = liveItems;
-            target.sourceMode = 'live';
-            target.aiSummary = liveItems.slice(0, 3).map((a) => `${a.title} — ${a.source}`);
-            upgraded = true;
+          if (Array.isArray(liveItems) && liveItems.length) {
+            state.livePools[secId] = liveItems;
+            const secPage = section ? nextPage : (state.pageBySection[secId] || 0);
+            if (applyNativeBatch(secId, liveItems, secPage)) {
+              upgraded = true;
+              const lead = state.data.sections[secId]?.articles?.[0];
+              if (lead) {
+                freshTicker.push({
+                  section: secId,
+                  label: secId === 'markets' ? 'SENSEX' : secId === 'bullion' ? 'BULLION' : secId === 'movies' ? 'CINEMA' : secId.toUpperCase(),
+                  text: lead.title,
+                });
+              }
+            }
           }
         }
       }
-      if (Array.isArray(payload?.ticker) && payload.ticker.length >= 3) {
-        state.data.ticker = [...payload.ticker, ...(state.data.ticker || []).slice(0, 4)];
+      if (freshTicker.length >= 3) {
+        state.data.ticker = freshTicker;
       }
       if (Array.isArray(payload?.currencies) && state.data.sections.bullion) {
         state.data.sections.bullion.currencies = payload.currencies;
@@ -2613,13 +2677,21 @@ async function refreshNews({ section = null, silent = false } = {}) {
       else state.aiBriefCache = {};
       state.lastUpdated = new Date();
       renderTicker();
-      renderAllIslands();
+      renderAllIslands(section);
       if (upgraded) {
-        setSyncUI('live', `Live • ${payload.updatedAt || formatTimeStamp(state.lastUpdated)}`);
-        if (!silent) showToast(section ? `Refreshed ${state.data.sections[section]?.title} with live feed` : 'Fresh world headlines loaded');
+        const poolTotal = payload.totalPoolSize || Object.values(state.livePools).reduce((s, p) => s + p.length, 0);
+        const batchLabel = nextPage > 0 ? ` • Batch #${nextPage + 1}` : '';
+        setSyncUI('live', `Live${batchLabel} • ${payload.updatedAt || formatTimeStamp(state.lastUpdated)}`);
+        if (!silent) {
+          showToast(
+            section
+              ? `${state.data.sections[section]?.title}: fresh batch #${nextPage + 1} (${state.livePools[section]?.length || 0} live)`
+              : `Fresh headlines loaded • Batch #${nextPage + 1} (${poolTotal} live stories)`
+          );
+        }
       } else {
-        setSyncUI('snapshot', `Verified • ${formatTimeStamp(state.lastUpdated)}`);
-        if (!silent) showToast('Offline • showing verified Dec 25, 2026 edition');
+        setSyncUI('snapshot', `Offline • ${formatTimeStamp(state.lastUpdated)}`);
+        if (!silent) showToast(payload?.error ? `Refresh failed (${payload.error}) — showing saved edition` : 'Offline • check internet connection');
       }
       btn.classList.remove('loading');
       if (section) {
@@ -2632,25 +2704,44 @@ async function refreshNews({ section = null, silent = false } = {}) {
   }
 
   let upgraded = false;
+  let totalPool = 0;
+  let usedPreviewFallback = false;
   try {
-    const query = section ? `?refresh=1&section=${encodeURIComponent(section)}` : '?refresh=1';
+    const query = section
+      ? `?refresh=1&section=${encodeURIComponent(section)}&page=${nextPage}`
+      : `?refresh=1&page=${nextPage}`;
     const res = await fetch(`/api/news${query}`, { cache: 'no-store' });
     if (res.ok) {
       const payload = await res.json();
       if (section && payload.sections?.[section]) {
         state.data.sections[section] = payload.sections[section];
+        totalPool = payload.sections[section].poolSize || 0;
         if (payload.sections[section].sourceMode === 'live') upgraded = true;
       } else if (payload.sections) {
         state.data = payload;
         state.mode = payload.mode;
+        totalPool = payload.totalPoolSize || 0;
         upgraded = payload.mode === 'live';
       }
       state.lastUpdated = new Date();
+    } else {
+      usedPreviewFallback = true;
     }
   } catch {
-    // Standalone / static mode: try live FX directly if permitted
+    usedPreviewFallback = true;
+    // Standalone HTML preview: rotate existing stories visibly so manual refresh responds immediately
+    const targets = section ? [section] : state.data.sectionOrder;
+    for (const id of targets) {
+      const sec = state.data.sections[id];
+      if (!sec?.articles?.length || sec.articles.length < 2) continue;
+      const keepImg = sec.articles[0]?.image;
+      const shifted = [...sec.articles.slice(1), sec.articles[0]].map((a) => ({ ...a }));
+      if (keepImg && shifted[0]) shifted[0].image = keepImg;
+      sec.articles = shifted;
+    }
+    // Also refresh live FX rates directly from CORS-open endpoint
     try {
-      const fxRes = await fetch('https://open.er-api.com/v6/latest/USD', { cache: 'no-store' });
+      const fxRes = await fetch(`https://open.er-api.com/v6/latest/USD?_cb=${Date.now()}`, { cache: 'no-store' });
       if (fxRes.ok) {
         const fx = await fxRes.json();
         if (fx?.rates?.INR && state.data.sections.bullion) {
@@ -2664,11 +2755,10 @@ async function refreshNews({ section = null, silent = false } = {}) {
             { pair: 'SGD / INR', label: 'Singapore Dollar', rate: Number((inr / fx.rates.SGD).toFixed(2)), change: 0.08, flag: 'SG' },
           ];
           state.data.sections.bullion.fxLive = true;
-          upgraded = true;
         }
       }
     } catch {
-      // Quietly keep verified snapshot
+      // Keep snapshot FX
     }
     state.lastUpdated = new Date();
   }
@@ -2678,11 +2768,21 @@ async function refreshNews({ section = null, silent = false } = {}) {
   else state.aiBriefCache = {};
 
   renderTicker();
-  renderAllIslands();
+  renderAllIslands(section);
 
   if (upgraded) {
-    setSyncUI('live', `Live • ${formatTimeStamp(state.lastUpdated)}`);
-    if (!silent) showToast(section ? `Refreshed ${state.data.sections[section]?.title} with live feed` : 'Fresh world headlines loaded');
+    const batchLabel = nextPage > 0 ? ` • Batch #${nextPage + 1}` : '';
+    setSyncUI('live', `Live${batchLabel} • ${formatTimeStamp(state.lastUpdated)}`);
+    if (!silent) {
+      showToast(
+        section
+          ? `${state.data.sections[section]?.title}: fresh batch #${nextPage + 1} (${totalPool} live)`
+          : `Fresh world headlines loaded • Batch #${nextPage + 1} (${totalPool} live stories)`
+      );
+    }
+  } else if (usedPreviewFallback) {
+    setSyncUI('snapshot', `Preview • ${formatTimeStamp(state.lastUpdated)}`);
+    if (!silent) showToast('Preview rotated • Install the Android APK for live RSS news');
   } else {
     setSyncUI('snapshot', `Verified • ${formatTimeStamp(state.lastUpdated)}`);
     if (!silent) showToast('Updated view from verified Dec 25, 2026 edition');
@@ -2813,12 +2913,16 @@ function renderIslandHeader(sec, extraControlsHtml = '') {
     : isLive
       ? `<span class="mode-badge live">Live RSS</span>`
       : `<span class="mode-badge">Verified Dec 25</span>`;
+  const pageBadge = sec.totalPages > 1
+    ? `<span class="mode-badge">Batch ${sec.page || 1}/${sec.totalPages} • ${sec.poolSize} stories</span>`
+    : '';
 
   return `<div class="island-header">
     <div class="island-heading-group">
       <div class="island-kicker-row">
         <span class="island-num">${escapeHtml(sec.number)}</span>
         ${badgeHtml}
+        ${pageBadge}
       </div>
       <h2 class="island-title">${escapeHtml(sec.title)}</h2>
       <p class="island-subtitle">${escapeHtml(sec.subtitle)}</p>
@@ -2829,9 +2933,9 @@ function renderIslandHeader(sec, extraControlsHtml = '') {
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
         <span>${aiOpen ? 'Hide Brief' : 'AI Brief'}</span>
       </button>
-      <button class="island-btn" type="button" data-section-refresh="${escapeHtml(sec.id)}" title="Refresh ${escapeHtml(sec.title)}">
+      <button class="island-btn" type="button" data-section-refresh="${escapeHtml(sec.id)}" title="Load next fresh stories for ${escapeHtml(sec.title)}">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-        <span>Refresh</span>
+        <span>${sec.totalPages > 1 ? 'Fresh Batch' : 'Refresh'}</span>
       </button>
     </div>
   </div>`;
@@ -3192,7 +3296,7 @@ function renderMoviesIsland(sec) {
   </section>`;
 }
 
-function renderAllIslands() {
+function renderAllIslands(flashSection = null) {
   const root = $('islands-root');
   const html = state.data.sectionOrder.map((id) => {
     const sec = state.data.sections[id];
@@ -3209,6 +3313,12 @@ function renderAllIslands() {
     }
   }).join('');
   root.innerHTML = html;
+  if (flashSection) {
+    const el = document.getElementById(`section-${flashSection}`);
+    if (el) el.classList.add('flash-in');
+  } else {
+    document.querySelectorAll('.island').forEach((el) => el.classList.add('flash-in'));
+  }
   bindDynamicCalculators();
   observeSections();
 }
