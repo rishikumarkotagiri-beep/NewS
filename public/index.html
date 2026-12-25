@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NewS — Global AI News Edition</title>
+  <meta name="description" content="Floating-island global news app covering World News, Politics, Games & Sports, India Today, Sensex & Trends, Gold/Silver/Currency rates, and Movies & Entertainment with live refresh and AI briefings.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314181F'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%23F3EFE7'%3EN%3C/text%3E%3Ccircle cx='49' cy='46' r='5' fill='%23C83E2B'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Sticky Top Masthead -->
+  <header class="masthead" id="masthead">
+    <div class="masthead-inner">
+      <div class="brand-cluster">
+        <a href="#top" class="brand" id="brand-home" aria-label="NewS Home">
+          <h1 class="brand-title">New<span class="brand-accent">S</span></h1>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <div class="brand-meta">
+            <span class="brand-edition">Global AI Edition</span>
+            <span class="brand-date" id="edition-date">Friday, December 25, 2026</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="masthead-actions">
+        <span class="sync-status" id="sync-status" aria-live="polite">
+          <span class="sync-dot" id="sync-dot"></span>
+          <span id="sync-text">Snapshot ready</span>
+        </span>
+
+        <button class="icon-btn" id="btn-search" type="button" title="Search headlines (/)" aria-label="Search headlines">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </button>
+
+        <button class="icon-btn" id="btn-bookmarks" type="button" title="Saved stories" aria-label="Saved stories">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+          <span class="count-badge" id="bookmark-count" hidden>0</span>
+        </button>
+
+        <button class="pill-btn" id="btn-ai-settings" type="button" title="AI Briefing Settings" aria-label="AI Briefing Settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+          <span>AI</span>
+        </button>
+
+        <button class="icon-btn" id="btn-theme" type="button" title="Toggle theme" aria-label="Toggle light or dark theme">
+          <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+
+        <button class="refresh-btn" id="btn-refresh-all" type="button" title="Fetch fresh world news">
+          <svg class="refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          <span class="refresh-label">Refresh</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Horizontal Scrollable Section Navigation -->
+    <nav class="section-nav" id="section-nav" aria-label="News sections">
+      <div class="section-nav-track" id="section-nav-track">
+        <a href="#section-world" class="nav-pill active" data-target="world">01 World</a>
+        <a href="#section-politics" class="nav-pill" data-target="politics">02 Politics</a>
+        <a href="#section-games" class="nav-pill" data-target="games">03 Games &amp; Sports</a>
+        <a href="#section-india" class="nav-pill" data-target="india">04 India Today</a>
+        <a href="#section-markets" class="nav-pill" data-target="markets">05 Sensex &amp; Trends</a>
+        <a href="#section-bullion" class="nav-pill" data-target="bullion">06 Gold, Silver &amp; FX</a>
+        <a href="#section-movies" class="nav-pill" data-target="movies">07 Movies &amp; Ent.</a>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Breaking Headlines Scroller -->
+  <div class="ticker-bar" role="region" aria-label="Breaking headlines ticker">
+    <div class="ticker-badge">LIVE WIRE</div>
+    <div class="ticker-viewport">
+      <div class="ticker-track" id="ticker-track"></div>
+    </div>
+  </div>
+
+  <!-- Main Vertical Stack of Section Islands -->
+  <main class="page-container" id="top">
+    <div id="islands-root" class="islands-stack"></div>
+  </main>
+
+  <!-- Editorial Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong class="footer-brand">New<span class="brand-accent">S</span></strong>
+        <span class="footer-note">Global AI Edition • Floating-island newsroom covering World, Politics, Games, India, Sensex, Bullion, FX &amp; Cinema.</span>
+      </div>
+      <div class="footer-meta" id="footer-meta">Edition: Dec 25, 2026 • Press <kbd>/</kbd> to search</div>
+    </div>
+  </footer>
+
+  <!-- Article Reader Slide-Over Drawer -->
+  <div class="overlay" id="reader-overlay" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+      <div class="drawer-header">
+        <span class="drawer-kicker" id="reader-kicker">DISPATCH</span>
+        <div class="drawer-actions">
+          <button class="icon-btn" id="reader-bookmark-btn" type="button" title="Save story" aria-label="Save story">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+          </button>
+          <button class="icon-btn" id="reader-copy-btn" type="button" title="Copy headline link" aria-label="Copy link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button class="icon-btn" id="reader-close-btn" type="button" title="Close reader" aria-label="Close reader">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="drawer-body" id="reader-body"></div>
+    </aside>
+  </div>
+
+  <!-- Search Overlay -->
+  <div class="overlay" id="search-overlay" hidden>
+    <div class="modal search-modal" role="dialog" aria-modal="true" aria-label="Search headlines">
+      <div class="search-input-row">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="search-input" placeholder="Search headlines across World, Politics, Sensex, Gold, Movies..." autocomplete="off">
+        <button class="icon-btn" id="search-close-btn" type="button" aria-label="Close search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <!-- Bookmarks Drawer -->
+  <div class="overlay" id="bookmarks-overlay" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-label="Saved stories">
+      <div class="drawer-header">
+        <span class="drawer-kicker">SAVED READING LIST</span>
+        <button class="icon-btn" id="bookmarks-close-btn" type="button" aria-label="Close saved stories">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="bookmarks-body"></div>
+    </aside>
+  </div>
+
+  <!-- AI Settings Modal -->
+  <div class="overlay" id="ai-overlay" hidden>
+    <div class="modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+      <div class="drawer-header">
+        <span class="drawer-kicker" id="ai-modal-title">AI BRIEFING &amp; REFRESH SETTINGS</span>
+        <button class="icon-btn" id="ai-close-btn" type="button" aria-label="Close AI settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-copy">
+          Click <strong>AI Brief</strong> inside any section island for a synthesized 3-bullet editorial digest. Out of the box, NewS uses an instant smart digest—optionally add a Google Gemini API key below (stored only in your browser) to unlock live generative AI briefings.
+        </p>
+
+        <label class="field-label" for="gemini-key-input">Gemini API Key (optional)</label>
+        <input type="password" id="gemini-key-input" class="text-input" placeholder="AIza..." autocomplete="off">
+
+        <label class="field-label" for="auto-refresh-select">Auto-Refresh Interval</label>
+        <select id="auto-refresh-select" class="text-input">
+          <option value="0">Manual refresh only</option>
+          <option value="300000">Every 5 minutes</option>
+          <option value="900000">Every 15 minutes</option>
+          <option value="1800000">Every 30 minutes</option>
+        </select>
+
+        <div class="modal-footer-row">
+          <button class="ghost-btn" id="ai-clear-btn" type="button">Clear Key</button>
+          <button class="primary-btn" id="ai-save-btn" type="button">Save Preferences</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
