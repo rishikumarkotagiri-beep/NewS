@@ -8,7 +8,7 @@ BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
 ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 
 BUILD_DIR="$SCRIPT_DIR/build"
-OUT_APK="$SCRIPT_DIR/releases/NewS-Global-AI-v2.0.apk"
+OUT_APK="$SCRIPT_DIR/releases/NewS-Global-AI-v3.0.apk"
 KEYSTORE="$SCRIPT_DIR/debug.keystore"
 
 echo "==> Cleaning build workspace..."

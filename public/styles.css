@@ -1841,3 +1841,362 @@ kbd {
   margin-top: 8px;
 }
 
+/* ============================================================================
+   v3.0 Live Google Search, Video News Desk, Match Scorecard & NEW Badge
+   ============================================================================ */
+
+.new-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  vertical-align: middle;
+}
+
+.search-go-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.search-chips {
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+}
+
+.search-chips::-webkit-scrollbar { display: none; }
+
+.chip-btn {
+  flex: 0 0 auto;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.search-curate-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--accent);
+  margin-bottom: 12px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.search-curate-box strong {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+/* Video News Desk Strip */
+.videos-shelf {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.videos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.videos-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.videos-track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+}
+
+.videos-track::-webkit-scrollbar { display: none; }
+
+.video-card {
+  flex: 0 0 248px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.video-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.video-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #0e1116;
+  overflow: hidden;
+}
+
+.video-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.video-play-btn {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 17, 22, 0.28);
+}
+
+.video-play-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(200, 62, 43, 0.94);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.video-card-body {
+  padding: 10px 12px 12px;
+}
+
+.video-card-title {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.32;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.video-card-meta {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+/* Video Modal Player */
+.video-modal {
+  width: min(760px, 100%);
+}
+
+.video-frame-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.video-frame-wrap iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-meta-bar {
+  padding: 14px 20px 18px;
+}
+
+.video-modal-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  font-weight: 600;
+}
+
+/* Clickable Match Cards & Scorecard Drawer */
+.score-card.interactive {
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.score-card.interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.match-hero-box {
+  padding: 16px 18px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  margin-bottom: 16px;
+}
+
+.match-score-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 4px;
+}
+
+.match-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 10px;
+}
+
+.match-tab {
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.match-tab.active {
+  background: var(--ink-primary);
+  color: var(--bg-surface);
+  border-color: transparent;
+}
+
+.comm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comm-row {
+  display: grid;
+  grid-template-columns: 44px 28px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-hairline);
+  font-size: 0.86rem;
+}
+
+.comm-over {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+
+.ball-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+}
+
+.ball-badge.W { background: var(--down); color: #FFF; }
+.ball-badge.six { background: var(--up); color: #FFF; }
+.ball-badge.four { background: var(--gold); color: #FFF; }
+
+.sc-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 16px;
+}
+
+.sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-table th {
+  text-align: right;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding: 6px 5px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.sc-table th:first-child,
+.sc-table td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+
+.sc-table td {
+  text-align: right;
+  padding: 7px 5px;
+  border-bottom: 1px solid var(--border-hairline);
+  vertical-align: top;
+}
+
+.sc-dismissal {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.sc-fow {
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+  background: var(--bg-subtle);
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+

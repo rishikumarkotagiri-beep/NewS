@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -22,6 +23,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -34,12 +36,21 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     private FrameLayout rootLayout;
     private WebView webView;
+    private View customVideoView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
+
+    // Thread pool for 8x faster parallel live feed fetching!
+    private final ExecutorService executor = Executors.newFixedThreadPool(8);
 
     // Direct publisher RSS feeds (real article URLs + rich summaries so full news loads inside our app!)
     private static final Map<String, String[][]> SECTION_FEEDS = new HashMap<>();
@@ -81,6 +92,16 @@ public class MainActivity extends Activity {
         });
     }
 
+    // Verified public YouTube News RSS feeds (no API key required!)
+    private static final String[][] VIDEO_FEEDS = {
+        {"BBC News", "world", "https://www.youtube.com/feeds/videos.xml?channel_id=UC16niRr50-MSBwiO3YDb3RA"},
+        {"Al Jazeera", "world", "https://www.youtube.com/feeds/videos.xml?channel_id=UCNye-wNBqNL5ZzHSJj3l8Bg"},
+        {"WION", "india", "https://www.youtube.com/feeds/videos.xml?channel_id=UC_gUM8rL-Lrg6O3adPW9K1g"},
+        {"NDTV", "india", "https://www.youtube.com/feeds/videos.xml?channel_id=UCZFMm1mMw0F81Z37aaEzTUA"},
+        {"The Hindu", "india", "https://www.youtube.com/feeds/videos.xml?channel_id=UC3njZ48-FDxLleBYaP0SZIg"},
+        {"IGN", "games", "https://www.youtube.com/feeds/videos.xml?channel_id=UCKy1dAqELo0zrOtPkf0eTMw"}
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -89,7 +110,6 @@ public class MainActivity extends Activity {
         rootLayout.setBackgroundColor(Color.parseColor("#F3EFE7"));
         rootLayout.setFitsSystemWindows(true);
 
-        // Apply exact system bar + camera display cutout padding across Android 7–15+
         rootLayout.setOnApplyWindowInsetsListener((view, insets) -> {
             int top = 0, bottom = 0, left = 0, right = 0;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -122,19 +142,50 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
         webView.addJavascriptInterface(new NativeBridge(), "NewSAndroid");
 
-        // Keep ALL navigation strictly inside our app — never launch external browser
+        // Enable inline & fullscreen video playback inside the app!
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customVideoView != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                customVideoView = view;
+                customViewCallback = callback;
+                webView.setVisibility(View.GONE);
+                rootLayout.addView(view, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                ));
+            }
+
+            @Override
+            public void onHideCustomView() {
+                if (customVideoView == null) return;
+                rootLayout.removeView(customVideoView);
+                customVideoView = null;
+                webView.setVisibility(View.VISIBLE);
+                if (customViewCallback != null) {
+                    customViewCallback.onCustomViewHidden();
+                    customViewCallback = null;
+                }
+            }
+        });
+
+        // Keep top-level navigation strictly inside our app; allow YouTube embeds inside iframes!
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
-                if (url.startsWith("file:///android_asset/")) {
+                if (url.startsWith("file:///android_asset/")) return false;
+                if (!request.isForMainFrame() && (url.contains("youtube-nocookie.com/embed/") || url.contains("youtube.com/embed/"))) {
                     return false;
                 }
-                // Block external browser launches; notify JS to stay in-app
                 return true;
             }
         });
@@ -150,10 +201,20 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        executor.shutdownNow();
+    }
+
+    @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (customVideoView != null) {
+            webView.getWebChromeClient().onHideCustomView();
+            return;
+        }
         webView.evaluateJavascript(
-            "(function(){ var open = document.querySelector('.overlay:not([hidden])'); if(open){ open.hidden = true; return 'closed'; } return 'exit'; })()",
+            "(function(){ var open = document.querySelector('.overlay:not([hidden])'); if(open){ if(open.id==='video-overlay'){var f=document.getElementById('video-iframe'); if(f) f.src='about:blank';} open.hidden = true; return 'closed'; } return 'exit'; })()",
             value -> {
                 if (!"\"closed\"".equals(value)) {
                     MainActivity.super.onBackPressed();
@@ -189,86 +250,177 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void emitJs(final String fnName, final JSONObject payload) {
+        final String quoted = JSONObject.quote(payload.toString());
+        runOnUiThread(() -> webView.evaluateJavascript(
+            "if(window." + fnName + "){window." + fnName + "(JSON.parse(" + quoted + "));}",
+            null
+        ));
+    }
+
     private class NativeBridge {
         @JavascriptInterface
         public void setTheme(String theme) {
             applySystemBarTheme("dark".equalsIgnoreCase(theme));
         }
 
+        // ULTRA-FAST parallel refresh across all 7 sections + FX + Videos!
         @JavascriptInterface
         public void refreshNews(final String onlySection) {
-            new Thread(() -> {
+            executor.submit(() -> {
+                long t0 = System.currentTimeMillis();
                 try {
-                    JSONObject result = new JSONObject();
+                    final String[] targets = (onlySection != null && !onlySection.isEmpty() && SECTION_FEEDS.containsKey(onlySection))
+                        ? new String[]{ onlySection }
+                        : new String[]{ "world", "politics", "games", "india", "markets", "bullion", "movies" };
+
+                    Map<String, Future<JSONArray>> futures = new HashMap<>();
+                    for (final String secId : targets) {
+                        futures.put(secId, executor.submit(() -> fetchSectionLivePool(secId)));
+                    }
+
+                    Future<JSONArray> fxFuture = (onlySection == null || onlySection.isEmpty() || "bullion".equals(onlySection))
+                        ? executor.submit(() -> fetchLiveFx())
+                        : null;
+
+                    Future<JSONArray> videosFuture = (onlySection == null || onlySection.isEmpty())
+                        ? executor.submit(() -> fetchNewsVideos())
+                        : null;
+
                     JSONObject sectionsJson = new JSONObject();
                     JSONArray freshTicker = new JSONArray();
                     int liveCount = 0;
                     int totalPool = 0;
 
-                    String[] targets;
-                    if (onlySection != null && !onlySection.isEmpty() && SECTION_FEEDS.containsKey(onlySection)) {
-                        targets = new String[]{ onlySection };
-                    } else {
-                        targets = new String[]{ "world", "politics", "games", "india", "markets", "bullion", "movies" };
-                    }
-
                     for (String secId : targets) {
-                        JSONArray items = fetchSectionLivePool(secId);
-                        if (items != null && items.length() > 0) {
-                            liveCount++;
-                            totalPool += items.length();
-                            sectionsJson.put(secId, items);
-                            JSONObject lead = items.getJSONObject(0);
-                            JSONObject tick = new JSONObject();
-                            tick.put("section", secId);
-                            tick.put("label", secId.equals("markets") ? "SENSEX" : secId.equals("bullion") ? "BULLION" : secId.equals("movies") ? "CINEMA" : secId.toUpperCase(Locale.US));
-                            tick.put("text", lead.optString("title"));
-                            freshTicker.put(tick);
-                        }
+                        try {
+                            JSONArray items = futures.get(secId).get();
+                            if (items != null && items.length() > 0) {
+                                liveCount++;
+                                totalPool += items.length();
+                                sectionsJson.put(secId, items);
+                                JSONObject lead = items.getJSONObject(0);
+                                JSONObject tick = new JSONObject();
+                                tick.put("section", secId);
+                                tick.put("label", secId.equals("markets") ? "SENSEX" : secId.equals("bullion") ? "BULLION" : secId.equals("movies") ? "CINEMA" : secId.toUpperCase(Locale.US));
+                                tick.put("text", lead.optString("title"));
+                                freshTicker.put(tick);
+                            }
+                        } catch (Exception ignored) {}
                     }
 
-                    JSONArray fxList = null;
-                    if (onlySection == null || onlySection.isEmpty() || "bullion".equals(onlySection)) {
-                        fxList = fetchLiveFx();
-                    }
-
+                    JSONObject result = new JSONObject();
                     result.put("liveSections", liveCount);
                     result.put("totalPoolSize", totalPool);
                     result.put("sections", sectionsJson);
                     result.put("ticker", freshTicker);
-                    if (fxList != null) {
-                        result.put("currencies", fxList);
-                        result.put("fxLive", true);
-                    }
-                    result.put("updatedAt", new SimpleDateFormat("hh:mm a", Locale.US).format(new Date()));
+                    result.put("elapsedMs", System.currentTimeMillis() - t0);
 
-                    final String quoted = JSONObject.quote(result.toString());
-                    runOnUiThread(() -> webView.evaluateJavascript(
-                        "if(window.__onNativeNews){window.__onNativeNews(JSON.parse(" + quoted + "));}",
-                        null
-                    ));
+                    if (fxFuture != null) {
+                        try {
+                            JSONArray fx = fxFuture.get();
+                            if (fx != null) {
+                                result.put("currencies", fx);
+                                result.put("fxLive", true);
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                    if (videosFuture != null) {
+                        try {
+                            JSONArray vids = videosFuture.get();
+                            if (vids != null && vids.length() > 0) {
+                                result.put("videos", vids);
+                            }
+                        } catch (Exception ignored) {}
+                    }
+
+                    result.put("updatedAt", new SimpleDateFormat("hh:mm a", Locale.US).format(new Date()));
+                    emitJs("__onNativeNews", result);
                 } catch (Exception e) {
-                    final String err = JSONObject.quote(e.getMessage() == null ? "Network error" : e.getMessage());
-                    runOnUiThread(() -> webView.evaluateJavascript(
-                        "if(window.__onNativeNews){window.__onNativeNews({liveSections:0,sections:{},error:" + err + "});}",
-                        null
-                    ));
+                    try {
+                        JSONObject err = new JSONObject();
+                        err.put("liveSections", 0);
+                        err.put("sections", new JSONObject());
+                        err.put("error", e.getMessage() == null ? "Network error" : e.getMessage());
+                        emitJs("__onNativeNews", err);
+                    } catch (Exception ignored) {}
                 }
-            }).start();
+            });
+        }
+
+        // LIVE GOOGLE NEWS CURATED SEARCH
+        @JavascriptInterface
+        public void searchNews(final String query) {
+            executor.submit(() -> {
+                try {
+                    String q = query == null ? "" : query.trim();
+                    JSONObject result = new JSONObject();
+                    result.put("query", q);
+                    if (q.isEmpty()) {
+                        result.put("items", new JSONArray());
+                        emitJs("__onNativeSearch", result);
+                        return;
+                    }
+                    String enc = URLEncoder.encode(q, "UTF-8");
+                    String[][] providers = {
+                        {"Google News", withCacheBust("https://news.google.com/rss/search?q=" + enc + "&hl=en-IN&gl=IN&ceid=IN:en")},
+                        {"Bing News", withCacheBust("https://www.bing.com/news/search?q=" + enc + "&format=rss&cc=IN")}
+                    };
+                    JSONArray items = new JSONArray();
+                    String sourceUsed = "Google News";
+                    for (String[] p : providers) {
+                        try {
+                            String xml = httpGet(p[1], 5500);
+                            JSONArray parsed = parseGoogleSearchRss(xml, q, 22);
+                            if (parsed.length() >= 3) {
+                                items = parsed;
+                                sourceUsed = p[0];
+                                break;
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                    result.put("source", sourceUsed);
+                    result.put("items", items);
+                    result.put("count", items.length());
+                    result.put("updatedAt", new SimpleDateFormat("hh:mm a", Locale.US).format(new Date()));
+                    emitJs("__onNativeSearch", result);
+                } catch (Exception e) {
+                    try {
+                        JSONObject err = new JSONObject();
+                        err.put("query", query);
+                        err.put("items", new JSONArray());
+                        err.put("error", e.getMessage() == null ? "Search failed" : e.getMessage());
+                        emitJs("__onNativeSearch", err);
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        // Fetch fresh videos on demand
+        @JavascriptInterface
+        public void fetchVideos() {
+            executor.submit(() -> {
+                try {
+                    JSONObject res = new JSONObject();
+                    res.put("videos", fetchNewsVideos());
+                    emitJs("__onNativeVideos", res);
+                } catch (Exception ignored) {}
+            });
         }
 
         // Fetch full readable article body so user reads complete news inside the app (no external links!)
         @JavascriptInterface
         public void fetchFullArticle(final String articleId, final String articleUrl) {
-            new Thread(() -> {
+            executor.submit(() -> {
                 try {
                     JSONObject payload = new JSONObject();
                     payload.put("articleId", articleId);
                     JSONArray paragraphs = new JSONArray();
                     String ogImage = "";
 
-                    if (articleUrl != null && (articleUrl.startsWith("http://") || articleUrl.startsWith("https://"))) {
-                        String html = httpGet(articleUrl, 8500);
+                    if (articleUrl != null && (articleUrl.startsWith("http://") || articleUrl.startsWith("https://"))
+                        && !articleUrl.contains("news.google.com/rss/articles/")) {
+                        String html = httpGet(articleUrl, 7500);
                         ogImage = extractMetaImage(html);
                         List<String> extracted = extractReadableParagraphs(html);
                         for (String p : extracted) {
@@ -279,26 +431,17 @@ public class MainActivity extends Activity {
                     payload.put("paragraphs", paragraphs);
                     if (!ogImage.isEmpty()) payload.put("image", ogImage);
                     payload.put("ok", paragraphs.length() > 0);
-
-                    final String quoted = JSONObject.quote(payload.toString());
-                    runOnUiThread(() -> webView.evaluateJavascript(
-                        "if(window.__onNativeArticle){window.__onNativeArticle(JSON.parse(" + quoted + "));}",
-                        null
-                    ));
+                    emitJs("__onNativeArticle", payload);
                 } catch (Exception e) {
                     try {
                         JSONObject fail = new JSONObject();
                         fail.put("articleId", articleId);
                         fail.put("ok", false);
                         fail.put("paragraphs", new JSONArray());
-                        final String quoted = JSONObject.quote(fail.toString());
-                        runOnUiThread(() -> webView.evaluateJavascript(
-                            "if(window.__onNativeArticle){window.__onNativeArticle(JSON.parse(" + quoted + "));}",
-                            null
-                        ));
+                        emitJs("__onNativeArticle", fail);
                     } catch (Exception ignored) {}
                 }
-            }).start();
+            });
         }
     }
 
@@ -312,7 +455,7 @@ public class MainActivity extends Activity {
             HttpURLConnection conn = (HttpURLConnection) new URL(currentUrl).openConnection();
             conn.setInstanceFollowRedirects(true);
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(timeoutMs);
+            conn.setConnectTimeout(Math.min(timeoutMs, 4000));
             conn.setReadTimeout(timeoutMs);
             conn.setUseCaches(false);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36");
@@ -337,13 +480,109 @@ public class MainActivity extends Activity {
             String line;
             while ((line = reader.readLine()) != null) {
                 sb.append(line).append('\n');
-                if (sb.length() > 700_000) break;
+                if (sb.length() > 650_000) break;
             }
             reader.close();
             conn.disconnect();
             return sb.toString();
         }
         throw new Exception("Too many redirects");
+    }
+
+    private JSONArray fetchNewsVideos() {
+        List<Callable<List<JSONObject>>> tasks = new ArrayList<>();
+        for (final String[] cfg : VIDEO_FEEDS) {
+            tasks.add(() -> {
+                List<JSONObject> list = new ArrayList<>();
+                try {
+                    String xml = httpGet(withCacheBust(cfg[2]), 5000);
+                    Matcher em = Pattern.compile("(?is)<entry\\b.*?</entry>").matcher(xml);
+                    int count = 0;
+                    while (em.find() && count < 4) {
+                        String entry = em.group();
+                        String vid = extractTag(entry, "yt:videoId");
+                        String title = extractTag(entry, "title");
+                        String pub = extractTag(entry, "published");
+                        if (vid.isEmpty() || title.isEmpty()) continue;
+                        long pubMs = parsePubDateMs(pub);
+                        JSONObject v = new JSONObject();
+                        v.put("id", vid);
+                        v.put("title", title);
+                        v.put("source", cfg[0]);
+                        v.put("category", cfg[1]);
+                        v.put("time", formatRelative(pubMs));
+                        v.put("publishedMs", pubMs);
+                        v.put("thumb", "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg");
+                        list.add(v);
+                        count++;
+                    }
+                } catch (Exception ignored) {}
+                return list;
+            });
+        }
+
+        List<JSONObject> merged = new ArrayList<>();
+        try {
+            for (Future<List<JSONObject>> f : executor.invokeAll(tasks)) {
+                try { merged.addAll(f.get()); } catch (Exception ignored) {}
+            }
+        } catch (Exception ignored) {}
+
+        Collections.sort(merged, (a, b) -> Long.compare(b.optLong("publishedMs", 0), a.optLong("publishedMs", 0)));
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < Math.min(merged.size(), 16); i++) out.put(merged.get(i));
+        return out;
+    }
+
+    private JSONArray parseGoogleSearchRss(String xml, String query, int limit) throws Exception {
+        List<JSONObject> list = new ArrayList<>();
+        Matcher m = Pattern.compile("(?is)<item\\b.*?</item>").matcher(xml);
+        int idx = 0;
+        long stamp = System.currentTimeMillis();
+        Set<String> seen = new HashSet<>();
+
+        while (m.find() && list.size() < limit) {
+            String block = m.group();
+            String title = extractTag(block, "title");
+            String source = extractTag(block, "source");
+            String link = extractTag(block, "link");
+            String pubDate = extractTag(block, "pubDate");
+
+            if (title.contains(" - ")) {
+                int last = title.lastIndexOf(" - ");
+                String suffix = title.substring(last + 3).trim();
+                if (source.isEmpty() || suffix.equalsIgnoreCase(source) || suffix.length() <= 40) {
+                    if (source.isEmpty()) source = suffix;
+                    title = title.substring(0, last).trim();
+                }
+            }
+            if (title.length() < 10) continue;
+            String key = title.toLowerCase(Locale.US).replaceAll("[^a-z0-9]+", " ").trim();
+            if (key.length() > 56) key = key.substring(0, 56);
+            if (!seen.add(key)) continue;
+
+            long pubMs = parsePubDateMs(pubDate);
+            boolean isFresh = pubMs > 0 && (System.currentTimeMillis() - pubMs) <= 3 * 3600_000L;
+            JSONObject obj = new JSONObject();
+            obj.put("id", "gsearch-" + (idx++) + "-" + Long.toString(stamp, 36));
+            obj.put("title", title);
+            obj.put("summary", "Latest update matching \"" + query + "\" reported by " + (source.isEmpty() ? "Google News" : source) + ". Curated live inside NewS.");
+            obj.put("bodyPreview", title + ".\n\nLatest curated coverage matching \"" + query + "\" from " + (source.isEmpty() ? "global news wires" : source) + ". Published " + formatRelative(pubMs) + ".");
+            obj.put("source", source.isEmpty() ? "Google News" : source);
+            obj.put("tag", isFresh ? "BREAKING" : "GOOGLE NEWS");
+            obj.put("region", "Live Search");
+            obj.put("publishedMs", pubMs);
+            obj.put("time", formatRelative(pubMs));
+            obj.put("url", link);
+            obj.put("isLive", true);
+            obj.put("isNew", isFresh);
+            list.add(obj);
+        }
+
+        Collections.sort(list, (a, b) -> Long.compare(b.optLong("publishedMs", 0), a.optLong("publishedMs", 0)));
+        JSONArray out = new JSONArray();
+        for (JSONObject o : list) out.put(o);
+        return out;
     }
 
     private String extractMetaImage(String html) {
@@ -359,7 +598,6 @@ public class MainActivity extends Activity {
         List<String> out = new ArrayList<>();
         if (rawHtml == null || rawHtml.isEmpty()) return out;
 
-        // Strip scripts, styles, nav, header, footer, aside before collecting paragraphs
         String cleaned = rawHtml
             .replaceAll("(?is)<script\\b.*?</script>", " ")
             .replaceAll("(?is)<style\\b.*?</style>", " ")
@@ -368,7 +606,6 @@ public class MainActivity extends Activity {
             .replaceAll("(?is)<footer\\b.*?</footer>", " ")
             .replaceAll("(?is)<header\\b.*?</header>", " ");
 
-        // Prefer <article> or <main> block if present
         Matcher art = Pattern.compile("(?is)<article\\b[^>]*>(.*?)</article>").matcher(cleaned);
         if (art.find() && art.group(1).length() > 500) {
             cleaned = art.group(1);
@@ -394,19 +631,28 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    // Parallel feed fetch inside each section!
     private JSONArray fetchSectionLivePool(String sectionId) {
         String[][] sources = SECTION_FEEDS.get(sectionId);
         if (sources == null) return null;
 
+        List<Future<JSONArray>> pending = new ArrayList<>();
+        for (final String[] pair : sources) {
+            pending.add(executor.submit(() -> {
+                try {
+                    String xml = httpGet(withCacheBust(pair[1]), 5000);
+                    return parseRss(xml, sectionId, pair[0], 28);
+                } catch (Exception e) {
+                    return new JSONArray();
+                }
+            }));
+        }
+
         List<JSONObject> merged = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-
-        for (String[] pair : sources) {
-            String defaultSource = pair[0];
-            String url = pair[1];
+        for (Future<JSONArray> f : pending) {
             try {
-                String xml = httpGet(withCacheBust(url), 7000);
-                JSONArray items = parseRss(xml, sectionId, defaultSource, 28);
+                JSONArray items = f.get();
                 for (int i = 0; i < items.length(); i++) {
                     JSONObject obj = items.getJSONObject(i);
                     String key = obj.optString("title").toLowerCase(Locale.US).replaceAll("[^a-z0-9]+", " ").trim();
@@ -432,7 +678,7 @@ public class MainActivity extends Activity {
 
     private JSONArray fetchLiveFx() {
         try {
-            String raw = httpGet(withCacheBust("https://open.er-api.com/v6/latest/USD"), 5500);
+            String raw = httpGet(withCacheBust("https://open.er-api.com/v6/latest/USD"), 4500);
             JSONObject json = new JSONObject(raw);
             JSONObject rates = json.optJSONObject("rates");
             if (rates == null || !rates.has("INR")) return null;
@@ -468,6 +714,7 @@ public class MainActivity extends Activity {
         String[] formats = {
             "EEE, dd MMM yyyy HH:mm:ss zzz",
             "EEE, dd MMM yyyy HH:mm:ss Z",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
             "yyyy-MM-dd'T'HH:mm:ss'Z'"
         };
         for (String fmt : formats) {
@@ -550,7 +797,6 @@ public class MainActivity extends Activity {
 
             if (title.length() < 12) continue;
 
-            // Use richest RSS text immediately as summary + initial body paragraphs
             String richText = encoded.length() > rawDesc.length() ? encoded : rawDesc;
             if (richText.length() < 32) {
                 richText = title + ". Full coverage reported by " + source + ".";
@@ -558,8 +804,9 @@ public class MainActivity extends Activity {
             String summary = richText.length() > 210 ? richText.substring(0, 207).trim() + "…" : richText;
 
             long pubMs = parsePubDateMs(pubDate);
+            boolean isNew = pubMs > 0 && (System.currentTimeMillis() - pubMs) <= 2 * 3600_000L;
             JSONObject obj = new JSONObject();
-            obj.put("id", sectionId + "-v2-" + (idx++) + "-" + Long.toString(stamp, 36));
+            obj.put("id", sectionId + "-v3-" + (idx++) + "-" + Long.toString(stamp, 36));
             obj.put("title", title);
             obj.put("summary", summary);
             obj.put("bodyPreview", richText.length() > 900 ? richText.substring(0, 900) : richText);
@@ -567,6 +814,7 @@ public class MainActivity extends Activity {
             obj.put("region", "india".equals(sectionId) ? "India" : "Global");
             obj.put("publishedMs", pubMs);
             obj.put("time", formatRelative(pubMs));
+            obj.put("isNew", isNew);
             obj.put("url", link);
             if (!img.isEmpty() && img.startsWith("http")) obj.put("image", img);
             obj.put("isLive", true);

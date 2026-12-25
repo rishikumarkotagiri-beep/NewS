@@ -521,6 +521,132 @@ function readJsonBody(req) {
   });
 }
 
+const VIDEO_FEEDS = [
+  { source: 'BBC News', category: 'world', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC16niRr50-MSBwiO3YDb3RA' },
+  { source: 'Al Jazeera', category: 'world', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCNye-wNBqNL5ZzHSJj3l8Bg' },
+  { source: 'WION', category: 'india', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC_gUM8rL-Lrg6O3adPW9K1g' },
+  { source: 'NDTV', category: 'india', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCZFMm1mMw0F81Z37aaEzTUA' },
+  { source: 'The Hindu', category: 'india', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC3njZ48-FDxLleBYaP0SZIg' },
+  { source: 'IGN', category: 'games', url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCKy1dAqELo0zrOtPkf0eTMw' },
+];
+
+async function fetchNewsVideos() {
+  const results = await Promise.allSettled(
+    VIDEO_FEEDS.map(async (cfg) => {
+      const res = await fetchWithTimeout(withCacheBust(cfg.url), {}, 5000);
+      if (!res.ok) return [];
+      const xml = await res.text();
+      const out = [];
+      const entryRegex = /<entry\b[\s\S]*?<\/entry>/gi;
+      let m;
+      while ((m = entryRegex.exec(xml)) !== null && out.length < 4) {
+        const block = m[0];
+        const vid = extractTag(block, 'yt:videoId');
+        const title = extractTag(block, 'title');
+        const pub = extractTag(block, 'published');
+        if (!vid || !title) continue;
+        const pubMs = new Date(pub).getTime();
+        out.push({
+          id: vid,
+          title,
+          source: cfg.source,
+          category: cfg.category,
+          time: formatRelativeTime(pub),
+          publishedMs: Number.isNaN(pubMs) ? 0 : pubMs,
+          thumb: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`,
+        });
+      }
+      return out;
+    })
+  );
+  const merged = [];
+  for (const r of results) if (r.status === 'fulfilled') merged.push(...r.value);
+  merged.sort((a, b) => (b.publishedMs || 0) - (a.publishedMs || 0));
+  return merged.slice(0, 16);
+}
+
+async function fetchLiveSearch(query) {
+  const q = String(query || '').trim();
+  if (!q) return { query: '', items: [], count: 0 };
+
+  const searchUrls = [
+    {
+      label: 'Google News',
+      url: withCacheBust(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-IN&gl=IN&ceid=IN:en`),
+    },
+    {
+      label: 'Bing News',
+      url: withCacheBust(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&cc=IN`),
+    },
+  ];
+
+  const seen = new Set();
+  const items = [];
+  let sourceUsed = 'Google News';
+
+  for (const src of searchUrls) {
+    try {
+      const res = await fetchWithTimeout(src.url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0',
+          'Accept': 'application/rss+xml, application/xml, text/xml, */*;q=0.8',
+        },
+      }, 6000);
+      if (!res.ok) continue;
+      const xml = await res.text();
+      const itemRegex = /<item\b[\s\S]*?<\/item>/gi;
+      let m;
+      let idx = 0;
+      while ((m = itemRegex.exec(xml)) !== null && items.length < 22) {
+        const block = m[0];
+        let title = extractTag(block, 'title');
+        let source = extractTag(block, 'source') || extractTag(block, 'news:source');
+        const link = extractTag(block, 'link');
+        const pubDate = extractTag(block, 'pubDate');
+        const desc = extractTag(block, 'description');
+        if (title.includes(' - ')) {
+          const last = title.lastIndexOf(' - ');
+          const suffix = title.slice(last + 3).trim();
+          if (!source || suffix.toLowerCase() === source.toLowerCase() || suffix.length <= 40) {
+            if (!source) source = suffix;
+            title = title.slice(0, last).trim();
+          }
+        }
+        if (!title || title.length < 10) continue;
+        const key = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 56);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const pubMs = new Date(pubDate).getTime();
+        const isFresh = !Number.isNaN(pubMs) && Date.now() - pubMs <= 3 * 3600_000;
+        const cleanDesc = desc && !desc.toLowerCase().includes(title.slice(0, 28).toLowerCase()) ? desc.slice(0, 200) : '';
+        items.push({
+          id: `gsearch-${idx++}-${Date.now().toString(36)}`,
+          title,
+          summary: cleanDesc || `Latest update matching "${q}" reported by ${source || src.label}. Curated live inside NewS.`,
+          bodyPreview: cleanDesc || `${title}.\n\nLatest curated coverage matching "${q}" from ${source || src.label}. Published ${formatRelativeTime(pubDate)}.`,
+          source: source || src.label,
+          tag: isFresh ? 'BREAKING' : src.label.toUpperCase(),
+          region: 'Live Search',
+          time: formatRelativeTime(pubDate),
+          publishedMs: Number.isNaN(pubMs) ? 0 : pubMs,
+          url: link || '',
+          isLive: true,
+          isNew: isFresh,
+        });
+      }
+      if (items.length >= 3) {
+        sourceUsed = src.label;
+        break;
+      }
+    } catch {
+      // Try next provider
+    }
+  }
+
+  items.sort((a, b) => (b.publishedMs || 0) - (a.publishedMs || 0));
+  return { query: q, source: sourceUsed, items, count: items.length, updatedAt: new Date().toISOString() };
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -546,6 +672,17 @@ const server = http.createServer(async (req, res) => {
       const targetUrl = reqUrl.searchParams.get('url') || '';
       const article = await extractFullArticle(targetUrl);
       return sendJson(res, 200, article);
+    }
+
+    if (reqUrl.pathname === '/api/search' && req.method === 'GET') {
+      const q = reqUrl.searchParams.get('q') || '';
+      const result = await fetchLiveSearch(q);
+      return sendJson(res, 200, result);
+    }
+
+    if (reqUrl.pathname === '/api/videos' && req.method === 'GET') {
+      const videos = await fetchNewsVideos();
+      return sendJson(res, 200, { videos });
     }
 
     if (reqUrl.pathname === '/api/ai-brief' && req.method === 'POST') {

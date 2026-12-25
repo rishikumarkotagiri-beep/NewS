@@ -1853,6 +1853,365 @@ kbd {
   margin-top: 8px;
 }
 
+/* ============================================================================
+   v3.0 Live Google Search, Video News Desk, Match Scorecard & NEW Badge
+   ============================================================================ */
+
+.new-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  vertical-align: middle;
+}
+
+.search-go-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.search-chips {
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+}
+
+.search-chips::-webkit-scrollbar { display: none; }
+
+.chip-btn {
+  flex: 0 0 auto;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.search-curate-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--accent);
+  margin-bottom: 12px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.search-curate-box strong {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+/* Video News Desk Strip */
+.videos-shelf {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.videos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.videos-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.videos-track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+}
+
+.videos-track::-webkit-scrollbar { display: none; }
+
+.video-card {
+  flex: 0 0 248px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.video-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.video-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #0e1116;
+  overflow: hidden;
+}
+
+.video-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.video-play-btn {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 17, 22, 0.28);
+}
+
+.video-play-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(200, 62, 43, 0.94);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.video-card-body {
+  padding: 10px 12px 12px;
+}
+
+.video-card-title {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.32;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.video-card-meta {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+/* Video Modal Player */
+.video-modal {
+  width: min(760px, 100%);
+}
+
+.video-frame-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.video-frame-wrap iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-meta-bar {
+  padding: 14px 20px 18px;
+}
+
+.video-modal-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  font-weight: 600;
+}
+
+/* Clickable Match Cards & Scorecard Drawer */
+.score-card.interactive {
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.score-card.interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.match-hero-box {
+  padding: 16px 18px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  margin-bottom: 16px;
+}
+
+.match-score-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 4px;
+}
+
+.match-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 10px;
+}
+
+.match-tab {
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.match-tab.active {
+  background: var(--ink-primary);
+  color: var(--bg-surface);
+  border-color: transparent;
+}
+
+.comm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comm-row {
+  display: grid;
+  grid-template-columns: 44px 28px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-hairline);
+  font-size: 0.86rem;
+}
+
+.comm-over {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+
+.ball-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+}
+
+.ball-badge.W { background: var(--down); color: #FFF; }
+.ball-badge.six { background: var(--up); color: #FFF; }
+.ball-badge.four { background: var(--gold); color: #FFF; }
+
+.sc-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 16px;
+}
+
+.sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-table th {
+  text-align: right;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding: 6px 5px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.sc-table th:first-child,
+.sc-table td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+
+.sc-table td {
+  text-align: right;
+  padding: 7px 5px;
+  border-bottom: 1px solid var(--border-hairline);
+  vertical-align: top;
+}
+
+.sc-dismissal {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.sc-fow {
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+  background: var(--bg-subtle);
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+
 
 </style>
 </head>
@@ -1964,17 +2323,58 @@ kbd {
     </aside>
   </div>
 
-  <!-- Search Overlay -->
+  <!-- Search Overlay (Live Google News Search + Curated Results) -->
   <div class="overlay" id="search-overlay" hidden>
-    <div class="modal search-modal" role="dialog" aria-modal="true" aria-label="Search headlines">
-      <div class="search-input-row">
+    <div class="modal search-modal" role="dialog" aria-modal="true" aria-label="Search live global news">
+      <form class="search-input-row" id="search-form">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="search" id="search-input" placeholder="Search headlines across World, Politics, Sensex, Gold, Movies..." autocomplete="off">
+        <input type="search" id="search-input" placeholder="Search any topic live from Google News..." autocomplete="off">
+        <button class="search-go-btn" id="search-submit-btn" type="submit">Go</button>
         <button class="icon-btn" id="search-close-btn" type="button" aria-label="Close search">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
+      </form>
+      <div class="search-chips" id="search-chips">
+        <button class="chip-btn" type="button" data-search-chip="Cricket live score">Cricket Live</button>
+        <button class="chip-btn" type="button" data-search-chip="Gold rate India">Gold Rate</button>
+        <button class="chip-btn" type="button" data-search-chip="AI technology news">AI Tech</button>
+        <button class="chip-btn" type="button" data-search-chip="Sensex Nifty">Sensex</button>
+        <button class="chip-btn" type="button" data-search-chip="India breaking news">India News</button>
+        <button class="chip-btn" type="button" data-search-chip="Bollywood Hollywood movies">Movies</button>
       </div>
       <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <!-- Match Scorecard & Live Commentary Drawer -->
+  <div class="overlay" id="match-overlay" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="match-drawer-title">
+      <div class="drawer-header">
+        <span class="drawer-kicker" id="match-drawer-kicker">MATCH CENTRE</span>
+        <button class="icon-btn" id="match-close-btn" type="button" aria-label="Close match scorecard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="match-drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- In-App Video Player Modal -->
+  <div class="overlay" id="video-overlay" hidden>
+    <div class="modal video-modal" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+      <div class="drawer-header">
+        <span class="drawer-kicker" id="video-modal-source">NEWS VIDEO</span>
+        <button class="icon-btn" id="video-close-btn" type="button" aria-label="Close video player">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="video-frame-wrap">
+        <iframe id="video-iframe" title="News video player" src="about:blank" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+      </div>
+      <div class="video-meta-bar">
+        <h3 class="video-modal-title" id="video-modal-title"></h3>
+        <span class="story-meta" id="video-modal-time"></span>
+      </div>
     </div>
   </div>
 
@@ -2033,7 +2433,15 @@ kbd {
 
 const INITIAL_SNAPSHOT = {
   editionLabel: 'Friday, December 25, 2026',
-  editionNote: 'Verified Global Snapshot • Auto-upgrades to live RSS & FX when online',
+  editionNote: 'Verified Global Snapshot • Auto-upgrades to live RSS, Videos & FX when online',
+  videos: [
+    { id: 'w7psVB1wcO8', title: 'Israeli strikes leave widespread destruction across region', source: 'Al Jazeera', category: 'world', time: 'Today', thumb: 'https://i.ytimg.com/vi/w7psVB1wcO8/mqdefault.jpg' },
+    { id: 'tY6iphTBuZY', title: 'Meghalaya Coal Mine Explosion: Search Operation Underway', source: 'WION', category: 'india', time: 'Today', thumb: 'https://i.ytimg.com/vi/tY6iphTBuZY/mqdefault.jpg' },
+    { id: 'lCvDb66f1o8', title: 'Several houseboats damaged in fire incident at Dal Lake', source: 'The Hindu', category: 'india', time: 'Today', thumb: 'https://i.ytimg.com/vi/lCvDb66f1o8/mqdefault.jpg' },
+    { id: 'l_d0CO-0NF8', title: 'GTA 6: New to the Game? Start With These Essential Tips', source: 'IGN', category: 'games', time: 'Today', thumb: 'https://i.ytimg.com/vi/l_d0CO-0NF8/mqdefault.jpg' },
+    { id: 'lXtThORX_EA', title: 'Latest India breaking news & live updates', source: 'NDTV', category: 'india', time: 'Today', thumb: 'https://i.ytimg.com/vi/lXtThORX_EA/mqdefault.jpg' },
+    { id: 'nBgpxhNsJzk', title: 'BBC News global report & holiday explainer', source: 'BBC News', category: 'world', time: 'Today', thumb: 'https://i.ytimg.com/vi/nBgpxhNsJzk/mqdefault.jpg' },
+  ],
   ticker: [
     { section: 'world', label: 'WORLD', text: 'Taiwan condemns China maritime drills and urges commercial ships to disregard orders' },
     { section: 'politics', label: 'POLITICS', text: 'Bangladesh Awami League announces Sheikh Hasina return set for December 28' },
@@ -2243,9 +2651,146 @@ const INITIAL_SNAPSHOT = {
         'Steam reveals its 2026 top-grossing PC games and Minecraft Dungeons arrives on iOS with all six DLCs.',
       ],
       scores: [
-        { series: 'IND vs SL • 2nd T20I', status: 'RESULT', teamA: 'India', scoreA: '191/8 (20)', teamB: 'Sri Lanka', scoreB: '161/7 (20)', note: 'IND won by 30 runs • Leads 2-0' },
-        { series: 'IND-W vs SA-W • 1st T20I', status: 'TOMORROW', teamA: 'India Women', scoreA: '11-game streak', teamB: 'South Africa W', scoreB: 'Benoni • 9:30 PM IST', note: 'Follows 3-0 ODI sweep' },
-        { series: 'IND vs SL • 3rd T20I', status: 'SUNDAY', teamA: 'India', scoreA: 'Pune Finale', teamB: 'Sri Lanka', scoreB: 'Series decided', note: 'Shreyas Iyer leads side' },
+        {
+          id: 'ind-sl-2nd-t20i',
+          series: 'IND vs SL • 2nd T20I',
+          status: 'RESULT',
+          teamA: 'India',
+          scoreA: '191/8 (20)',
+          teamB: 'Sri Lanka',
+          scoreB: '161/7 (20)',
+          note: 'IND won by 30 runs • Leads 2-0 • Tap for scorecard',
+          venue: 'Barabati Stadium, Cuttack',
+          toss: 'Sri Lanka won the toss and elected to field',
+          potm: 'Ishan Kishan — 82 (54) • 7×4, 2×6 • SR 151.85',
+          milestones: [
+            'India’s 2,000th international match celebrated with a 30-run win & 2-0 series clinch.',
+            'Ishan Kishan hit 1,343 T20I runs in 2026 (surpassed Mohammad Rizwan’s 1,326 record) & reached 100 T20I sixes.',
+            'Highest T20I total ever posted at Barabati Stadium, Cuttack (191/8).',
+          ],
+          commentary: [
+            { over: '19.6', badge: '1', text: 'RESULT! India win by 30 runs and clinch the 3-match T20I series 2-0! Arshdeep nails the death overs.' },
+            { over: '19.3', badge: '6', text: 'Tharindu Ratnayake launches a towering six over mid-wicket to reach a fighting unbeaten 50* off 32 balls (1×4, 5×6).' },
+            { over: '17.2', badge: 'W', text: 'WICKET! Vijayakanth Viyaskanth c Tilak Varma b Shivam Dube 12 (12). Dube gets his second!' },
+            { over: '12.1', badge: 'W', text: 'WICKET! Kamindu Mendis c Arshdeep Singh b Naman Dhir 36 (32). Important breakthrough as SL slip to 89/6.' },
+            { over: '9.0', badge: 'W', text: 'WICKET! Dasun Shanaka c Shreyas Iyer b Shivam Dube 25 (20). Dube breaks the 49-run stand.' },
+            { over: '2.5', badge: 'W', text: 'RUN OUT! Janith Liyanage run out (Tilak Varma) 0 (1). Sri Lanka collapse to 27/4 in the powerplay!' },
+            { over: '2.4', badge: 'W', text: 'WICKET! Sineth Jayawardena lbw b Arshdeep Singh 19 (7). TWO wickets in the over for Arshdeep!' },
+            { over: '2.2', badge: 'W', text: 'WICKET! Kusal Mendis c Varun Chakaravarthy b Arshdeep Singh 4 (5). Huge scalp!' },
+            { over: '19.3', badge: 'W', text: '1st Inn — Ishan Kishan c Sineth Jayawardena b Dasun Shanaka 82 (54). Standing ovation in Cuttack!' },
+            { over: '15.1', badge: 'W', text: '1st Inn — Shivam Dube c Janith Liyanage b Eshan Malinga 23 (15). Ends a brisk 50-run stand off 28 balls.' },
+            { over: '10.2', badge: 'W', text: '1st Inn — Tilak Varma c sub Chamindu Wickramasinghe b Tharindu Ratnayake 30 (21). Slower ball tricks Tilak.' },
+            { over: '3.4', badge: 'W', text: '1st Inn — Shreyas Iyer c Nuwan Thushara b Dushmantha Chameera 0 (2). Double-wicket maiden! India 36/3.' },
+            { over: '2.2', badge: 'W', text: '1st Inn — Vaibhav Sooryavanshi c Sineth Jayawardena b Ratnayake 26 (11, 3×4, 2×6). Blistering cameo ends.' },
+          ],
+          innings: [
+            {
+              title: 'India Innings — 191/8 (20.0 ov)',
+              batting: [
+                ['Vaibhav Sooryavanshi', 'c Jayawardena b Ratnayake', '26', '11', '3', '2', '236.4'],
+                ['Abhishek Sharma', 'c Mendis b Chameera', '2', '5', '0', '0', '40.0'],
+                ['Ishan Kishan (wk)', 'c Jayawardena b Shanaka', '82', '54', '7', '2', '151.9'],
+                ['Shreyas Iyer (c)', 'c Thushara b Chameera', '0', '2', '0', '0', '0.0'],
+                ['Tilak Varma', 'c sub b Ratnayake', '30', '21', '0', '3', '142.9'],
+                ['Shivam Dube', 'c Liyanage b Malinga', '23', '15', '0', '2', '153.3'],
+                ['Naman Dhir', 'c sub b Thushara', '13', '6', '0', '2', '216.7'],
+                ['Axar Patel', 'b Thushara', '1', '2', '0', '0', '50.0'],
+                ['Prince Yadav', 'not out', '4', '2', '0', '0', '200.0'],
+                ['Arshdeep Singh', 'not out', '2', '2', '0', '0', '100.0'],
+              ],
+              bowling: [
+                ['Nuwan Thushara', '4', '0', '31', '2', '7.75'],
+                ['Dushmantha Chameera', '4', '1', '42', '2', '10.50'],
+                ['Tharindu Ratnayake', '4', '0', '37', '2', '9.25'],
+                ['Eshan Malinga', '4', '0', '32', '1', '8.00'],
+                ['Dasun Shanaka', '3', '0', '37', '1', '12.33'],
+                ['V. Viyaskanth', '1', '0', '10', '0', '10.00'],
+              ],
+              fow: '30/1 (Sooryavanshi, 2.2) • 36/2 (Abhishek, 3.2) • 36/3 (Iyer, 3.4) • 90/4 (Tilak, 10.2) • 140/5 (Dube, 15.1) • 168/6 (Dhir, 17.3) • 170/7 (Axar, 18.0) • 186/8 (Kishan, 19.3)',
+            },
+            {
+              title: 'Sri Lanka Innings — 161/7 (20.0 ov)',
+              batting: [
+                ['Lahiru Udara', 'c Dhir b Prince Yadav', '1', '3', '0', '0', '33.3'],
+                ['Sineth Jayawardena', 'lbw b Arshdeep', '19', '7', '1', '2', '271.4'],
+                ['Kusal Mendis (c/wk)', 'c Varun b Arshdeep', '4', '5', '0', '0', '80.0'],
+                ['Kamindu Mendis', 'c Arshdeep b Dhir', '36', '32', '4', '1', '112.5'],
+                ['Janith Liyanage', 'run out (Tilak)', '0', '1', '0', '0', '0.0'],
+                ['Dasun Shanaka', 'c Iyer b Dube', '25', '20', '4', '0', '125.0'],
+                ['Tharindu Ratnayake', 'not out', '50', '32', '1', '5', '156.3'],
+                ['V. Viyaskanth', 'c Tilak b Dube', '12', '12', '1', '0', '100.0'],
+                ['Dushmantha Chameera', 'not out', '7', '8', '1', '0', '87.5'],
+              ],
+              bowling: [
+                ['Arshdeep Singh', '4', '0', '26', '2', '6.50'],
+                ['Prince Yadav', '4', '0', '27', '1', '6.75'],
+                ['Varun Chakaravarthy', '4', '0', '34', '0', '8.50'],
+                ['Axar Patel', '2', '0', '24', '0', '12.00'],
+                ['Shivam Dube', '4', '0', '37', '2', '9.25'],
+                ['Naman Dhir', '2', '0', '12', '1', '6.00'],
+              ],
+              fow: '14/1 (Udara, 1.1) • 25/2 (K. Mendis, 2.2) • 27/3 (Jayawardena, 2.4) • 27/4 (Liyanage, 2.5) • 76/5 (Shanaka, 9.0) • 89/6 (Kamindu, 12.1) • 137/7 (Viyaskanth, 17.2)',
+            },
+          ],
+          squads: [
+            { team: 'India XI', players: 'Vaibhav Sooryavanshi, Abhishek Sharma, Ishan Kishan (wk), Shreyas Iyer (c), Tilak Varma, Naman Dhir, Shivam Dube, Axar Patel, Arshdeep Singh, Varun Chakaravarthy, Prince Yadav' },
+            { team: 'Sri Lanka XI', players: 'Lahiru Udara, Sineth Jayawardena, Kusal Mendis (c/wk), Kamindu Mendis, Janith Liyanage, Dasun Shanaka, Tharindu Ratnayake, Vijayakanth Viyaskanth, Eshan Malinga, Dushmantha Chameera, Nuwan Thushara' },
+          ],
+        },
+        {
+          id: 'indw-saw-1st-t20i',
+          series: 'IND-W vs SA-W • 1st T20I',
+          status: 'TOMORROW',
+          teamA: 'India Women',
+          scoreA: '11-game streak',
+          teamB: 'South Africa W',
+          scoreB: 'Benoni • 9:30 PM IST',
+          note: 'Follows 3-0 ODI sweep • Tap for match preview',
+          venue: 'Willowmore Park, Benoni, South Africa',
+          toss: 'Toss at 9:00 PM IST tomorrow (Saturday, Dec 26)',
+          potm: 'Player to Watch: Shafali Verma (237 runs, 6 wkts in ODI sweep)',
+          milestones: [
+            'India Women arrive on an 11-match winning streak across formats.',
+            'Final T20I assignment ahead of the inaugural Women’s Champions Trophy hosted by India in February 2027.',
+            'Smriti Mandhana leads the side with Shafali Verma as T20I vice-captain.',
+          ],
+          commentary: [
+            { over: 'PRE', badge: '•', text: 'Pre-match press conference: Bowling coach Aavishkar Salvi praises India’s strike-rate and urges quick T20I adjustment.' },
+            { over: 'FORM', badge: '6', text: 'Shafali Verma enters in red-hot all-round form after smashing 237 runs and picking 6 wickets in the 3-0 ODI sweep.' },
+            { over: 'TIME', badge: '•', text: 'First ball scheduled for 6:00 PM local time (9:30 PM IST) at Willowmore Park, Benoni.' },
+          ],
+          innings: [],
+          squads: [
+            { team: 'Key Focus', players: 'Smriti Mandhana (c), Shafali Verma (vc) — India look to test combinations for February’s Women’s Champions Trophy.' },
+          ],
+        },
+        {
+          id: 'ind-sl-3rd-t20i',
+          series: 'IND vs SL • 3rd T20I',
+          status: 'SUNDAY',
+          teamA: 'India',
+          scoreA: 'Pune Finale',
+          teamB: 'Sri Lanka',
+          scoreB: 'Series 2-0 IND',
+          note: 'MCA Stadium, Pune • Tap for preview & key matchups',
+          venue: 'MCA Stadium, Pune',
+          toss: 'Toss Sunday evening, Dec 27, 2026',
+          potm: 'Spotlight: Captain Shreyas Iyer looks for runs after 2-0 series win',
+          milestones: [
+            'India chase a 3-0 clean sweep after sealing the series at Cuttack.',
+            'Sunil Gavaskar publicly backed Shreyas Iyer to turn his batting form around.',
+            'Arshdeep Singh enters as India’s leading T20I wicket-taker in 2026.',
+          ],
+          commentary: [
+            { over: 'PRE', badge: '•', text: 'India already hold an unassailable 2-0 lead heading into the third and final T20I in Pune.' },
+            { over: 'KEY', badge: '4', text: 'Eyes on captain Shreyas Iyer’s batting response and Ishan Kishan’s continued purple patch in 2026.' },
+            { over: 'SL', badge: '•', text: 'Sri Lanka look to build on Tharindu Ratnayake’s 50* (32) and Chameera’s powerplay burst.' },
+          ],
+          innings: [],
+          squads: [
+            { team: 'Series Context', players: 'India 2–0 Sri Lanka (3-match T20I series). Pune hosts the dead-rubber finale with squad rotation possible.' },
+          ],
+        },
       ],
       articles: [
         {
@@ -2697,15 +3242,29 @@ function findArticleById(articleId) {
     const found = (sec.articles || []).find((a) => a.id === articleId);
     if (found) return { article: found, section: sec };
   }
+  if (state.liveSearchMap?.[articleId]) {
+    const a = state.liveSearchMap[articleId];
+    return { article: a, section: { id: 'search', title: 'Live Search' } };
+  }
+  for (const [secId, pool] of Object.entries(state.livePools || {})) {
+    const found = (pool || []).find((a) => a.id === articleId);
+    if (found) return { article: found, section: state.data.sections[secId] || { id: secId, title: secId.toUpperCase() } };
+  }
+  const saved = (state.bookmarks || []).find((b) => b.id === articleId);
+  if (saved) return { article: saved, section: { id: 'saved', title: saved.sectionTitle || 'Saved' } };
   return null;
 }
 
 function allArticlesFlat() {
   const out = [];
+  const seen = new Set();
   for (const id of state.data.sectionOrder) {
     const sec = state.data.sections[id];
     if (!sec) continue;
-    for (const a of sec.articles || []) {
+    const pool = (state.livePools?.[id]?.length ? state.livePools[id] : sec.articles) || [];
+    for (const a of pool) {
+      if (seen.has(a.id)) continue;
+      seen.add(a.id);
       out.push({ article: a, section: sec });
     }
   }
@@ -2779,7 +3338,22 @@ async function refreshNews({ section = null, silent = false } = {}) {
     nextPage = section ? (state.pageBySection[section] || 0) : state.globalPage;
   }
 
-  // Native Android APK bridge: fetch live RSS & FX on Java background thread (no CORS limits)
+  // INSTANT <100ms batch swap when live pool is already cached (while refreshing silently in background if on page cycle)
+  if (!silent && section && state.livePools[section]?.length > 8) {
+    applyNativeBatch(section, state.livePools[section], nextPage);
+    delete state.aiBriefCache[section];
+    renderTicker();
+    renderAllIslands(section);
+    const secObj = state.data.sections[section];
+    showToast(`${secObj.title}: Batch ${secObj.page}/${secObj.totalPages} • ${secObj.poolSize} live stories`);
+    btn.classList.remove('loading');
+    const island = document.getElementById(`section-${section}`);
+    if (island) island.classList.remove('refreshing');
+    // Silently pull newest headlines in background only when looping back to page 1
+    if (secObj.page !== 1) return;
+  }
+
+  // Native Android APK bridge: parallel 8-thread RSS + FX + Videos fetch!
   if (window.NewSAndroid && typeof window.NewSAndroid.refreshNews === 'function') {
     window.__onNativeNews = (payload) => {
       let upgraded = false;
@@ -2806,6 +3380,9 @@ async function refreshNews({ section = null, silent = false } = {}) {
       if (freshTicker.length >= 3) {
         state.data.ticker = freshTicker;
       }
+      if (Array.isArray(payload?.videos) && payload.videos.length) {
+        state.data.videos = payload.videos;
+      }
       if (Array.isArray(payload?.currencies) && state.data.sections.bullion) {
         state.data.sections.bullion.currencies = payload.currencies;
         state.data.sections.bullion.fxLive = true;
@@ -2818,13 +3395,15 @@ async function refreshNews({ section = null, silent = false } = {}) {
       renderAllIslands(section);
       if (upgraded) {
         const poolTotal = payload.totalPoolSize || Object.values(state.livePools).reduce((s, p) => s + p.length, 0);
-        const batchLabel = nextPage > 0 ? ` • Batch #${nextPage + 1}` : '';
-        setSyncUI('live', `Live${batchLabel} • ${payload.updatedAt || formatTimeStamp(state.lastUpdated)}`);
+        const targetSec = section ? state.data.sections[section] : state.data.sections.world;
+        const pageStr = targetSec?.totalPages > 1 ? ` • Batch ${targetSec.page}/${targetSec.totalPages}` : '';
+        const speedStr = payload.elapsedMs ? ` (${(payload.elapsedMs / 1000).toFixed(1)}s)` : '';
+        setSyncUI('live', `Live${pageStr} • ${payload.updatedAt || formatTimeStamp(state.lastUpdated)}`);
         if (!silent) {
           showToast(
             section
-              ? `${state.data.sections[section]?.title}: fresh batch #${nextPage + 1} (${state.livePools[section]?.length || 0} live)`
-              : `Fresh headlines loaded • Batch #${nextPage + 1} (${poolTotal} live stories)`
+              ? `${targetSec.title}: Batch ${targetSec.page}/${targetSec.totalPages} (${targetSec.poolSize} live)${speedStr}`
+              : `Fresh news loaded${pageStr} • ${poolTotal} stories${speedStr}`
           );
         }
       } else {
@@ -3080,9 +3659,11 @@ function renderIslandHeader(sec, extraControlsHtml = '') {
 }
 
 function renderStoryCard(a, variant = 'compact') {
+  const newBadge = a.isNew ? '<span class="new-pill">NEW</span>' : '';
   const kicker = `<div class="story-kicker">
     <span>${escapeHtml(a.tag || 'Dispatch')}</span>
     ${a.region ? `<span class="region">• ${escapeHtml(a.region)}</span>` : ''}
+    ${newBadge}
   </div>`;
   const meta = `<div class="story-meta">
     <strong>${escapeHtml(a.source || 'Wire')}</strong>
@@ -3110,6 +3691,36 @@ function renderStoryCard(a, variant = 'compact') {
   </article>`;
 }
 
+function renderVideosShelf() {
+  const videos = state.data.videos || [];
+  if (!videos.length) return '';
+  return `<div class="videos-shelf">
+    <div class="videos-head">
+      <span class="videos-label">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Video News Desk — Watch In-App
+      </span>
+      <span class="story-meta">${videos.length} latest clips</span>
+    </div>
+    <div class="videos-track">
+      ${videos.map((v) => `<div class="video-card" data-video-id="${escapeHtml(v.id)}" data-video-title="${escapeHtml(v.title)}" data-video-source="${escapeHtml(v.source)}" data-video-time="${escapeHtml(v.time || 'Today')}">
+        <div class="video-thumb">
+          <img src="${escapeHtml(v.thumb || `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`)}" alt="${escapeHtml(v.title)}" loading="lazy">
+          <div class="video-play-btn">
+            <span class="video-play-circle">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </div>
+        </div>
+        <div class="video-card-body">
+          <h4 class="video-card-title">${escapeHtml(v.title)}</h4>
+          <div class="video-card-meta"><strong>${escapeHtml(v.source)}</strong> • ${escapeHtml(v.time || 'Today')}</div>
+        </div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
 /* --- Individual Section Islands --- */
 
 function renderWorldIsland(sec) {
@@ -3125,6 +3736,7 @@ function renderWorldIsland(sec) {
       </div>
     </div>
     ${rest.length ? `<div class="wire-grid">${rest.slice(0, 4).map((a) => renderStoryCard(a, 'wire')).join('')}</div>` : ''}
+    ${renderVideosShelf()}
   </section>`;
 }
 
@@ -3172,11 +3784,11 @@ function renderGamesIsland(sec) {
 
   const scoresHtml = (sec.scores || []).length
     ? `<div class="score-strip">
-        ${sec.scores.map((s) => `<div class="score-card">
+        ${sec.scores.map((s, idx) => `<div class="score-card interactive" data-match-idx="${idx}" role="button" tabindex="0" title="Tap for live commentary & full scorecard">
           <div class="score-top"><span>${escapeHtml(s.series)}</span><span class="score-status">${escapeHtml(s.status)}</span></div>
           <div class="score-row"><span>${escapeHtml(s.teamA)}</span><span>${escapeHtml(s.scoreA)}</span></div>
           <div class="score-row"><span>${escapeHtml(s.teamB)}</span><span>${escapeHtml(s.scoreB)}</span></div>
-          <div class="score-note">${escapeHtml(s.note)}</div>
+          <div class="score-note">${escapeHtml(s.note)} →</div>
         </div>`).join('')}
       </div>`
     : '';
@@ -3655,21 +4267,204 @@ function openBookmarks() {
   $('bookmarks-overlay').hidden = false;
 }
 
+function renderSearchList(items, query = '', metaLabel = '') {
+  const container = $('search-results');
+  if (!items.length) {
+    container.innerHTML = `<p style="padding:14px; color:var(--ink-muted)">No live stories found for "${escapeHtml(query)}". Try another topic or tap a trending chip above.</p>`;
+    return;
+  }
+  const curateBanner = query
+    ? `<div class="search-curate-box">
+        <strong>Curated Live Briefing • ${escapeHtml(metaLabel || `${items.length} stories`)}</strong>
+        Top stories for <em>"${escapeHtml(query)}"</em> sorted newest-first: ${items.slice(0, 2).map((x) => escapeHtml(x.title)).join(' · ')}
+      </div>`
+    : '';
+
+  container.innerHTML = curateBanner + items.map((article) => {
+    const newBadge = article.isNew ? ' <span class="new-pill">NEW</span>' : '';
+    const secLabel = article.sectionTitle || article.tag || 'LIVE';
+    return `<div class="search-hit" data-search-id="${escapeHtml(article.id)}">
+      <div class="story-kicker"><span>${escapeHtml(secLabel)}</span><span class="region">• ${escapeHtml(article.source || 'Wire')} • ${escapeHtml(article.time || 'Today')}</span>${newBadge}</div>
+      <div style="font-family:var(--font-serif); font-size:1.05rem; font-weight:600;">${escapeHtml(article.title)}</div>
+    </div>`;
+  }).join('');
+}
+
 function renderSearchResults(q = '') {
   const term = q.trim().toLowerCase();
-  const hits = allArticlesFlat().filter(({ article, section }) => {
-    if (!term) return true;
-    return `${article.title} ${article.summary} ${article.source} ${article.tag} ${section.title}`
-      .toLowerCase()
-      .includes(term);
-  }).slice(0, 18);
+  const hits = allArticlesFlat()
+    .filter(({ article, section }) => {
+      if (!term) return true;
+      return `${article.title} ${article.summary} ${article.source} ${article.tag} ${section.title}`
+        .toLowerCase()
+        .includes(term);
+    })
+    .slice(0, 18)
+    .map(({ article, section }) => ({ ...article, sectionTitle: section.title }));
+  renderSearchList(hits, q.trim(), `${hits.length} loaded matches`);
+}
 
-  $('search-results').innerHTML = hits.length
-    ? hits.map(({ article, section }) => `<div class="search-hit" data-search-id="${escapeHtml(article.id)}">
-        <div class="story-kicker"><span>${escapeHtml(section.title)}</span><span class="region">• ${escapeHtml(article.source || 'Wire')}</span></div>
-        <div style="font-family:var(--font-serif); font-size:1.05rem; font-weight:600;">${escapeHtml(article.title)}</div>
-      </div>`).join('')
-    : `<p style="padding:12px; color:var(--ink-muted)">No headlines match "${escapeHtml(q)}".</p>`;
+let searchSeq = 0;
+async function runLiveSearch(query) {
+  const q = String(query || '').trim();
+  if (!q) {
+    renderSearchResults('');
+    return;
+  }
+  const mySeq = ++searchSeq;
+  state.liveSearchMap = state.liveSearchMap || {};
+
+  // Show instant local matches immediately + live Google search shimmer
+  const localHits = allArticlesFlat()
+    .filter(({ article, section }) => `${article.title} ${article.summary} ${article.source} ${section.title}`.toLowerCase().includes(q.toLowerCase()))
+    .slice(0, 8)
+    .map(({ article, section }) => ({ ...article, sectionTitle: section.title }));
+
+  $('search-results').innerHTML = `<div class="reader-status-bar loading" style="padding:8px 12px 4px">Searching Google News live for "${escapeHtml(q)}"…</div>` +
+    localHits.map((a) => `<div class="search-hit" data-search-id="${escapeHtml(a.id)}">
+      <div class="story-kicker"><span>${escapeHtml(a.sectionTitle)}</span><span class="region">• ${escapeHtml(a.source)}</span></div>
+      <div style="font-family:var(--font-serif); font-size:1.02rem; font-weight:600;">${escapeHtml(a.title)}</div>
+    </div>`).join('');
+
+  const handleResults = (items, sourceTag) => {
+    if (mySeq !== searchSeq) return;
+    if (Array.isArray(items) && items.length) {
+      for (const it of items) state.liveSearchMap[it.id] = it;
+      renderSearchList(items, q, `${items.length} live from ${sourceTag}`);
+    } else if (localHits.length) {
+      renderSearchList(localHits, q, `${localHits.length} local matches`);
+    } else {
+      renderSearchList([], q);
+    }
+  };
+
+  // 1) Native Android APK live Google News search bridge
+  if (window.NewSAndroid && typeof window.NewSAndroid.searchNews === 'function') {
+    window.__onNativeSearch = (payload) => {
+      if (payload?.query && payload.query.trim().toLowerCase() !== q.toLowerCase()) return;
+      handleResults(payload?.items || [], 'Google News');
+    };
+    window.NewSAndroid.searchNews(q);
+    return;
+  }
+
+  // 2) Node.js server live Google News search
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      handleResults(data.items || [], 'Google News');
+      return;
+    }
+  } catch {}
+  handleResults([], 'Local');
+}
+
+function ballBadgeClass(badge) {
+  if (badge === 'W') return 'W';
+  if (badge === '6') return 'six';
+  if (badge === '4') return 'four';
+  return '';
+}
+
+function renderMatchTabContent(match, tab) {
+  if (tab === 'scorecard') {
+    if (!match.innings || !match.innings.length) {
+      return `<div class="takeaway-box"><strong>Match Preview</strong><span>Full innings scorecard updates automatically once play begins. ${escapeHtml(match.toss || '')}</span></div>`;
+    }
+    return match.innings.map((inn) => `
+      <h3 class="politics-col-title" style="margin-top:8px">${escapeHtml(inn.title)}</h3>
+      <div class="sc-table-wrap">
+        <table class="sc-table">
+          <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
+          <tbody>
+            ${inn.batting.map((row) => `<tr>
+              <td><strong>${escapeHtml(row[0])}</strong><span class="sc-dismissal">${escapeHtml(row[1])}</span></td>
+              <td><strong>${escapeHtml(row[2])}</strong></td>
+              <td>${escapeHtml(row[3])}</td>
+              <td>${escapeHtml(row[4])}</td>
+              <td>${escapeHtml(row[5])}</td>
+              <td>${escapeHtml(row[6])}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="sc-fow"><strong>Fall of Wickets:</strong> ${escapeHtml(inn.fow)}</div>
+      <div class="sc-table-wrap">
+        <table class="sc-table">
+          <thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
+          <tbody>
+            ${inn.bowling.map((row) => `<tr>
+              <td><strong>${escapeHtml(row[0])}</strong></td>
+              <td>${escapeHtml(row[1])}</td>
+              <td>${escapeHtml(row[2])}</td>
+              <td>${escapeHtml(row[3])}</td>
+              <td><strong>${escapeHtml(row[4])}</strong></td>
+              <td>${escapeHtml(row[5])}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    `).join('');
+  }
+
+  if (tab === 'info') {
+    const miles = (match.milestones || []).map((m) => `<li>${escapeHtml(m)}</li>`).join('');
+    const squads = (match.squads || []).map((s) => `<div class="takeaway-box"><strong>${escapeHtml(s.team)}</strong><span>${escapeHtml(s.players)}</span></div>`).join('');
+    return `
+      <div class="sc-fow"><strong>Venue:</strong> ${escapeHtml(match.venue || 'TBA')}<br><strong>Toss / Timing:</strong> ${escapeHtml(match.toss || 'TBA')}</div>
+      ${match.potm ? `<div class="takeaway-box"><strong>Star Performer / Spotlight</strong><span>${escapeHtml(match.potm)}</span></div>` : ''}
+      ${miles ? `<h3 class="politics-col-title">Key Milestones &amp; Highlights</h3><ul class="ai-brief-list" style="margin-bottom:18px">${miles}</ul>` : ''}
+      ${squads}
+    `;
+  }
+
+  // Default: Live Commentary
+  const comm = match.commentary || [];
+  return `<div class="comm-list">
+    ${comm.map((c) => `<div class="comm-row">
+      <span class="comm-over">${escapeHtml(c.over)}</span>
+      <span class="ball-badge ${ballBadgeClass(c.badge)}">${escapeHtml(c.badge)}</span>
+      <span>${escapeHtml(c.text)}</span>
+    </div>`).join('')}
+  </div>`;
+}
+
+function openMatchDrawer(matchIdx, activeTab = 'commentary') {
+  const scores = state.data.sections.games?.scores || [];
+  const match = scores[matchIdx];
+  if (!match) return;
+  state.activeMatchIdx = matchIdx;
+  $('match-drawer-kicker').textContent = `${match.series.toUpperCase()} • ${match.status}`;
+  $('match-drawer-body').innerHTML = `
+    <div class="match-hero-box">
+      <div class="match-score-line"><span>${escapeHtml(match.teamA)}</span><span>${escapeHtml(match.scoreA)}</span></div>
+      <div class="match-score-line"><span>${escapeHtml(match.teamB)}</span><span>${escapeHtml(match.scoreB)}</span></div>
+      <div class="story-meta" style="margin-top:8px">${escapeHtml(match.venue || '')}</div>
+      ${match.potm ? `<div style="margin-top:8px; font-size:0.8rem; color:var(--accent); font-weight:600">${escapeHtml(match.potm)}</div>` : ''}
+    </div>
+    <div class="match-tabs">
+      <button class="match-tab ${activeTab === 'commentary' ? 'active' : ''}" type="button" data-match-tab="commentary">Commentary</button>
+      <button class="match-tab ${activeTab === 'scorecard' ? 'active' : ''}" type="button" data-match-tab="scorecard">Scorecard</button>
+      <button class="match-tab ${activeTab === 'info' ? 'active' : ''}" type="button" data-match-tab="info">Info &amp; XIs</button>
+    </div>
+    <div id="match-tab-content">${renderMatchTabContent(match, activeTab)}</div>
+  `;
+  $('match-overlay').hidden = false;
+}
+
+function openVideoModal(videoId, title, source, time) {
+  if (!videoId) return;
+  $('video-modal-source').textContent = `${(source || 'NEWS VIDEO').toUpperCase()} • PLAYING IN-APP`;
+  $('video-modal-title').textContent = title || 'News Video Briefing';
+  $('video-modal-time').textContent = time || 'Latest';
+  $('video-iframe').src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&rel=0`;
+  $('video-overlay').hidden = false;
+}
+
+function closeVideoModal() {
+  $('video-iframe').src = 'about:blank';
+  $('video-overlay').hidden = true;
 }
 
 // Horizontal-only pill sync so vertical mobile touch scrolling is NEVER hijacked or stuck!
@@ -3756,11 +4551,39 @@ function init() {
 
   $('btn-search').addEventListener('click', () => {
     $('search-overlay').hidden = false;
-    renderSearchResults('');
+    renderSearchResults($('search-input').value || '');
     setTimeout(() => $('search-input').focus(), 40);
   });
   $('search-close-btn').addEventListener('click', () => ($('search-overlay').hidden = true));
-  $('search-input').addEventListener('input', (e) => renderSearchResults(e.target.value));
+  $('search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runLiveSearch($('search-input').value);
+  });
+  let searchDebounce = null;
+  $('search-input').addEventListener('input', (e) => {
+    const val = e.target.value;
+    renderSearchResults(val);
+    clearTimeout(searchDebounce);
+    if (val.trim().length >= 3) {
+      searchDebounce = setTimeout(() => runLiveSearch(val), 480);
+    }
+  });
+
+  $('match-close-btn').addEventListener('click', () => ($('match-overlay').hidden = true));
+  $('video-close-btn').addEventListener('click', closeVideoModal);
+
+  // Also load fresh YouTube news videos in web server mode on startup
+  if (!window.NewSAndroid) {
+    fetch('/api/videos', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.videos) && d.videos.length) {
+          state.data.videos = d.videos;
+          renderAllIslands('world');
+        }
+      })
+      .catch(() => {});
+  }
 
   $('btn-bookmarks').addEventListener('click', openBookmarks);
   $('bookmarks-close-btn').addEventListener('click', () => ($('bookmarks-overlay').hidden = true));
@@ -3824,12 +4647,16 @@ function init() {
   // Backdrop click & keyboard shortcuts
   document.querySelectorAll('.overlay').forEach((ov) => {
     ov.addEventListener('click', (e) => {
-      if (e.target === ov) ov.hidden = true;
+      if (e.target === ov) {
+        if (ov.id === 'video-overlay') closeVideoModal();
+        else ov.hidden = true;
+      }
     });
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      closeVideoModal();
       document.querySelectorAll('.overlay').forEach((ov) => (ov.hidden = true));
     } else if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
       e.preventDefault();
@@ -3839,8 +4666,38 @@ function init() {
     }
   });
 
-  // Delegated clicks inside islands, ticker, search, bookmarks, reader
+  // Delegated clicks inside islands, ticker, search, bookmarks, match drawer, video player, reader
   document.body.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-search-chip]');
+    if (chip) {
+      $('search-input').value = chip.dataset.searchChip;
+      runLiveSearch(chip.dataset.searchChip);
+      return;
+    }
+
+    const matchCard = e.target.closest('[data-match-idx]');
+    if (matchCard) {
+      openMatchDrawer(Number(matchCard.dataset.matchIdx), 'commentary');
+      return;
+    }
+
+    const matchTab = e.target.closest('[data-match-tab]');
+    if (matchTab && typeof state.activeMatchIdx === 'number') {
+      openMatchDrawer(state.activeMatchIdx, matchTab.dataset.matchTab);
+      return;
+    }
+
+    const videoCard = e.target.closest('[data-video-id]');
+    if (videoCard) {
+      openVideoModal(
+        videoCard.dataset.videoId,
+        videoCard.dataset.videoTitle,
+        videoCard.dataset.videoSource,
+        videoCard.dataset.videoTime
+      );
+      return;
+    }
+
     const nextStory = e.target.closest('[data-reader-next]');
     if (nextStory) {
       openReader(nextStory.dataset.readerNext);

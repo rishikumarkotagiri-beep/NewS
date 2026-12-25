@@ -119,17 +119,58 @@
     </aside>
   </div>
 
-  <!-- Search Overlay -->
+  <!-- Search Overlay (Live Google News Search + Curated Results) -->
   <div class="overlay" id="search-overlay" hidden>
-    <div class="modal search-modal" role="dialog" aria-modal="true" aria-label="Search headlines">
-      <div class="search-input-row">
+    <div class="modal search-modal" role="dialog" aria-modal="true" aria-label="Search live global news">
+      <form class="search-input-row" id="search-form">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="search" id="search-input" placeholder="Search headlines across World, Politics, Sensex, Gold, Movies..." autocomplete="off">
+        <input type="search" id="search-input" placeholder="Search any topic live from Google News..." autocomplete="off">
+        <button class="search-go-btn" id="search-submit-btn" type="submit">Go</button>
         <button class="icon-btn" id="search-close-btn" type="button" aria-label="Close search">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
+      </form>
+      <div class="search-chips" id="search-chips">
+        <button class="chip-btn" type="button" data-search-chip="Cricket live score">Cricket Live</button>
+        <button class="chip-btn" type="button" data-search-chip="Gold rate India">Gold Rate</button>
+        <button class="chip-btn" type="button" data-search-chip="AI technology news">AI Tech</button>
+        <button class="chip-btn" type="button" data-search-chip="Sensex Nifty">Sensex</button>
+        <button class="chip-btn" type="button" data-search-chip="India breaking news">India News</button>
+        <button class="chip-btn" type="button" data-search-chip="Bollywood Hollywood movies">Movies</button>
       </div>
       <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <!-- Match Scorecard & Live Commentary Drawer -->
+  <div class="overlay" id="match-overlay" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="match-drawer-title">
+      <div class="drawer-header">
+        <span class="drawer-kicker" id="match-drawer-kicker">MATCH CENTRE</span>
+        <button class="icon-btn" id="match-close-btn" type="button" aria-label="Close match scorecard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="match-drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- In-App Video Player Modal -->
+  <div class="overlay" id="video-overlay" hidden>
+    <div class="modal video-modal" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+      <div class="drawer-header">
+        <span class="drawer-kicker" id="video-modal-source">NEWS VIDEO</span>
+        <button class="icon-btn" id="video-close-btn" type="button" aria-label="Close video player">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="video-frame-wrap">
+        <iframe id="video-iframe" title="News video player" src="about:blank" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+      </div>
+      <div class="video-meta-bar">
+        <h3 class="video-modal-title" id="video-modal-title"></h3>
+        <span class="story-meta" id="video-modal-time"></span>
+      </div>
     </div>
   </div>
 

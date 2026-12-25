@@ -19,17 +19,18 @@ A warm editorial, floating-island news web app featuring live top-bar navigation
 - **AI Briefings** — per-island 3-bullet synthesized takeaways powered by optional Google Gemini API (`GEMINI_API_KEY` on server or entered directly in the UI's AI Settings panel), with clean extractive fallback when no key is set
 - **Instant Search, Bookmarks & Reader Drawer** with copy-link support
 
-## Android APK (v2.0.0)
+## Android APK (v3.0.0)
 
-Download the signed, installable APK directly from this repository (or the **Releases** tab):
+Download the signed, installable APK directly from this repository:
 
-- **`android/releases/NewS-Global-AI-v2.0.apk`** (`com.news.globalai` `v2.0.0`, `versionCode 3`, Android 7.0+ / API 24+)
+- **`android/releases/NewS-Global-AI-v3.0.apk`** (`com.news.globalai` `v3.0.0`, `versionCode 4`, Android 7.0+ / API 24+)
 
-Key v2.0.0 highlights:
-- **Proper Android 15 safe-area insets** (`WindowInsets` for status bar, camera punch-hole & bottom gesture bar)
-- **Complete in-app article reader** — taps load full multi-paragraph stories directly inside the app with `A-`/`A+` font size, bookmarking, and `Next Story →` (no external browser redirects)
-- **392+ direct publisher stories** (BBC, Al Jazeera, The Hindu, Livemint, Economic Times, IGN, GameSpot) with non-repeating **Fresh Batch** rotation on every Refresh
-- **Smooth mobile navigation** — fixed horizontal nav-pill scroll sync so vertical scrolling never stalls
+Key v3.0.0 highlights:
+- **Live Google News Search** — search any topic across the globe, curated newest-first with quick trending chips, tapping any result opens directly in the in-app reader
+- **Interactive Match Centre** — tap any cricket score card in Games & Sports for ball-by-ball commentary (`W`/`6`/`4` badges), full batting & bowling scorecards, Fall of Wickets & Playing XIs
+- **Video News Desk** — real latest clips from BBC News, Al Jazeera, WION, NDTV, The Hindu & IGN playable inline right inside the app (`youtube-nocookie.com` embed with fullscreen support)
+- **8-Thread Parallel Fast Refresh** — fetches all sections concurrently + instant `<100ms` **Fresh Batch** switching from the cached live pool + **`NEW`** badges on recent breaking stories
+- **Proper Android 15 safe-area insets** & complete in-app article reading (no external browser redirects)
 
 To rebuild the APK from source (requires Android SDK Build-Tools 35, Platform 35, and JDK 11+):
 

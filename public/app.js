@@ -91,15 +91,29 @@ function findArticleById(articleId) {
     const found = (sec.articles || []).find((a) => a.id === articleId);
     if (found) return { article: found, section: sec };
   }
+  if (state.liveSearchMap?.[articleId]) {
+    const a = state.liveSearchMap[articleId];
+    return { article: a, section: { id: 'search', title: 'Live Search' } };
+  }
+  for (const [secId, pool] of Object.entries(state.livePools || {})) {
+    const found = (pool || []).find((a) => a.id === articleId);
+    if (found) return { article: found, section: state.data.sections[secId] || { id: secId, title: secId.toUpperCase() } };
+  }
+  const saved = (state.bookmarks || []).find((b) => b.id === articleId);
+  if (saved) return { article: saved, section: { id: 'saved', title: saved.sectionTitle || 'Saved' } };
   return null;
 }
 
 function allArticlesFlat() {
   const out = [];
+  const seen = new Set();
   for (const id of state.data.sectionOrder) {
     const sec = state.data.sections[id];
     if (!sec) continue;
-    for (const a of sec.articles || []) {
+    const pool = (state.livePools?.[id]?.length ? state.livePools[id] : sec.articles) || [];
+    for (const a of pool) {
+      if (seen.has(a.id)) continue;
+      seen.add(a.id);
       out.push({ article: a, section: sec });
     }
   }
@@ -173,7 +187,22 @@ async function refreshNews({ section = null, silent = false } = {}) {
     nextPage = section ? (state.pageBySection[section] || 0) : state.globalPage;
   }
 
-  // Native Android APK bridge: fetch live RSS & FX on Java background thread (no CORS limits)
+  // INSTANT <100ms batch swap when live pool is already cached (while refreshing silently in background if on page cycle)
+  if (!silent && section && state.livePools[section]?.length > 8) {
+    applyNativeBatch(section, state.livePools[section], nextPage);
+    delete state.aiBriefCache[section];
+    renderTicker();
+    renderAllIslands(section);
+    const secObj = state.data.sections[section];
+    showToast(`${secObj.title}: Batch ${secObj.page}/${secObj.totalPages} • ${secObj.poolSize} live stories`);
+    btn.classList.remove('loading');
+    const island = document.getElementById(`section-${section}`);
+    if (island) island.classList.remove('refreshing');
+    // Silently pull newest headlines in background only when looping back to page 1
+    if (secObj.page !== 1) return;
+  }
+
+  // Native Android APK bridge: parallel 8-thread RSS + FX + Videos fetch!
   if (window.NewSAndroid && typeof window.NewSAndroid.refreshNews === 'function') {
     window.__onNativeNews = (payload) => {
       let upgraded = false;
@@ -200,6 +229,9 @@ async function refreshNews({ section = null, silent = false } = {}) {
       if (freshTicker.length >= 3) {
         state.data.ticker = freshTicker;
       }
+      if (Array.isArray(payload?.videos) && payload.videos.length) {
+        state.data.videos = payload.videos;
+      }
       if (Array.isArray(payload?.currencies) && state.data.sections.bullion) {
         state.data.sections.bullion.currencies = payload.currencies;
         state.data.sections.bullion.fxLive = true;
@@ -212,13 +244,15 @@ async function refreshNews({ section = null, silent = false } = {}) {
       renderAllIslands(section);
       if (upgraded) {
         const poolTotal = payload.totalPoolSize || Object.values(state.livePools).reduce((s, p) => s + p.length, 0);
-        const batchLabel = nextPage > 0 ? ` • Batch #${nextPage + 1}` : '';
-        setSyncUI('live', `Live${batchLabel} • ${payload.updatedAt || formatTimeStamp(state.lastUpdated)}`);
+        const targetSec = section ? state.data.sections[section] : state.data.sections.world;
+        const pageStr = targetSec?.totalPages > 1 ? ` • Batch ${targetSec.page}/${targetSec.totalPages}` : '';
+        const speedStr = payload.elapsedMs ? ` (${(payload.elapsedMs / 1000).toFixed(1)}s)` : '';
+        setSyncUI('live', `Live${pageStr} • ${payload.updatedAt || formatTimeStamp(state.lastUpdated)}`);
         if (!silent) {
           showToast(
             section
-              ? `${state.data.sections[section]?.title}: fresh batch #${nextPage + 1} (${state.livePools[section]?.length || 0} live)`
-              : `Fresh headlines loaded • Batch #${nextPage + 1} (${poolTotal} live stories)`
+              ? `${targetSec.title}: Batch ${targetSec.page}/${targetSec.totalPages} (${targetSec.poolSize} live)${speedStr}`
+              : `Fresh news loaded${pageStr} • ${poolTotal} stories${speedStr}`
           );
         }
       } else {
@@ -474,9 +508,11 @@ function renderIslandHeader(sec, extraControlsHtml = '') {
 }
 
 function renderStoryCard(a, variant = 'compact') {
+  const newBadge = a.isNew ? '<span class="new-pill">NEW</span>' : '';
   const kicker = `<div class="story-kicker">
     <span>${escapeHtml(a.tag || 'Dispatch')}</span>
     ${a.region ? `<span class="region">• ${escapeHtml(a.region)}</span>` : ''}
+    ${newBadge}
   </div>`;
   const meta = `<div class="story-meta">
     <strong>${escapeHtml(a.source || 'Wire')}</strong>
@@ -504,6 +540,36 @@ function renderStoryCard(a, variant = 'compact') {
   </article>`;
 }
 
+function renderVideosShelf() {
+  const videos = state.data.videos || [];
+  if (!videos.length) return '';
+  return `<div class="videos-shelf">
+    <div class="videos-head">
+      <span class="videos-label">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Video News Desk — Watch In-App
+      </span>
+      <span class="story-meta">${videos.length} latest clips</span>
+    </div>
+    <div class="videos-track">
+      ${videos.map((v) => `<div class="video-card" data-video-id="${escapeHtml(v.id)}" data-video-title="${escapeHtml(v.title)}" data-video-source="${escapeHtml(v.source)}" data-video-time="${escapeHtml(v.time || 'Today')}">
+        <div class="video-thumb">
+          <img src="${escapeHtml(v.thumb || `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`)}" alt="${escapeHtml(v.title)}" loading="lazy">
+          <div class="video-play-btn">
+            <span class="video-play-circle">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </div>
+        </div>
+        <div class="video-card-body">
+          <h4 class="video-card-title">${escapeHtml(v.title)}</h4>
+          <div class="video-card-meta"><strong>${escapeHtml(v.source)}</strong> • ${escapeHtml(v.time || 'Today')}</div>
+        </div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
 /* --- Individual Section Islands --- */
 
 function renderWorldIsland(sec) {
@@ -519,6 +585,7 @@ function renderWorldIsland(sec) {
       </div>
     </div>
     ${rest.length ? `<div class="wire-grid">${rest.slice(0, 4).map((a) => renderStoryCard(a, 'wire')).join('')}</div>` : ''}
+    ${renderVideosShelf()}
   </section>`;
 }
 
@@ -566,11 +633,11 @@ function renderGamesIsland(sec) {
 
   const scoresHtml = (sec.scores || []).length
     ? `<div class="score-strip">
-        ${sec.scores.map((s) => `<div class="score-card">
+        ${sec.scores.map((s, idx) => `<div class="score-card interactive" data-match-idx="${idx}" role="button" tabindex="0" title="Tap for live commentary & full scorecard">
           <div class="score-top"><span>${escapeHtml(s.series)}</span><span class="score-status">${escapeHtml(s.status)}</span></div>
           <div class="score-row"><span>${escapeHtml(s.teamA)}</span><span>${escapeHtml(s.scoreA)}</span></div>
           <div class="score-row"><span>${escapeHtml(s.teamB)}</span><span>${escapeHtml(s.scoreB)}</span></div>
-          <div class="score-note">${escapeHtml(s.note)}</div>
+          <div class="score-note">${escapeHtml(s.note)} →</div>
         </div>`).join('')}
       </div>`
     : '';
@@ -1049,21 +1116,204 @@ function openBookmarks() {
   $('bookmarks-overlay').hidden = false;
 }
 
+function renderSearchList(items, query = '', metaLabel = '') {
+  const container = $('search-results');
+  if (!items.length) {
+    container.innerHTML = `<p style="padding:14px; color:var(--ink-muted)">No live stories found for "${escapeHtml(query)}". Try another topic or tap a trending chip above.</p>`;
+    return;
+  }
+  const curateBanner = query
+    ? `<div class="search-curate-box">
+        <strong>Curated Live Briefing • ${escapeHtml(metaLabel || `${items.length} stories`)}</strong>
+        Top stories for <em>"${escapeHtml(query)}"</em> sorted newest-first: ${items.slice(0, 2).map((x) => escapeHtml(x.title)).join(' · ')}
+      </div>`
+    : '';
+
+  container.innerHTML = curateBanner + items.map((article) => {
+    const newBadge = article.isNew ? ' <span class="new-pill">NEW</span>' : '';
+    const secLabel = article.sectionTitle || article.tag || 'LIVE';
+    return `<div class="search-hit" data-search-id="${escapeHtml(article.id)}">
+      <div class="story-kicker"><span>${escapeHtml(secLabel)}</span><span class="region">• ${escapeHtml(article.source || 'Wire')} • ${escapeHtml(article.time || 'Today')}</span>${newBadge}</div>
+      <div style="font-family:var(--font-serif); font-size:1.05rem; font-weight:600;">${escapeHtml(article.title)}</div>
+    </div>`;
+  }).join('');
+}
+
 function renderSearchResults(q = '') {
   const term = q.trim().toLowerCase();
-  const hits = allArticlesFlat().filter(({ article, section }) => {
-    if (!term) return true;
-    return `${article.title} ${article.summary} ${article.source} ${article.tag} ${section.title}`
-      .toLowerCase()
-      .includes(term);
-  }).slice(0, 18);
+  const hits = allArticlesFlat()
+    .filter(({ article, section }) => {
+      if (!term) return true;
+      return `${article.title} ${article.summary} ${article.source} ${article.tag} ${section.title}`
+        .toLowerCase()
+        .includes(term);
+    })
+    .slice(0, 18)
+    .map(({ article, section }) => ({ ...article, sectionTitle: section.title }));
+  renderSearchList(hits, q.trim(), `${hits.length} loaded matches`);
+}
 
-  $('search-results').innerHTML = hits.length
-    ? hits.map(({ article, section }) => `<div class="search-hit" data-search-id="${escapeHtml(article.id)}">
-        <div class="story-kicker"><span>${escapeHtml(section.title)}</span><span class="region">• ${escapeHtml(article.source || 'Wire')}</span></div>
-        <div style="font-family:var(--font-serif); font-size:1.05rem; font-weight:600;">${escapeHtml(article.title)}</div>
-      </div>`).join('')
-    : `<p style="padding:12px; color:var(--ink-muted)">No headlines match "${escapeHtml(q)}".</p>`;
+let searchSeq = 0;
+async function runLiveSearch(query) {
+  const q = String(query || '').trim();
+  if (!q) {
+    renderSearchResults('');
+    return;
+  }
+  const mySeq = ++searchSeq;
+  state.liveSearchMap = state.liveSearchMap || {};
+
+  // Show instant local matches immediately + live Google search shimmer
+  const localHits = allArticlesFlat()
+    .filter(({ article, section }) => `${article.title} ${article.summary} ${article.source} ${section.title}`.toLowerCase().includes(q.toLowerCase()))
+    .slice(0, 8)
+    .map(({ article, section }) => ({ ...article, sectionTitle: section.title }));
+
+  $('search-results').innerHTML = `<div class="reader-status-bar loading" style="padding:8px 12px 4px">Searching Google News live for "${escapeHtml(q)}"…</div>` +
+    localHits.map((a) => `<div class="search-hit" data-search-id="${escapeHtml(a.id)}">
+      <div class="story-kicker"><span>${escapeHtml(a.sectionTitle)}</span><span class="region">• ${escapeHtml(a.source)}</span></div>
+      <div style="font-family:var(--font-serif); font-size:1.02rem; font-weight:600;">${escapeHtml(a.title)}</div>
+    </div>`).join('');
+
+  const handleResults = (items, sourceTag) => {
+    if (mySeq !== searchSeq) return;
+    if (Array.isArray(items) && items.length) {
+      for (const it of items) state.liveSearchMap[it.id] = it;
+      renderSearchList(items, q, `${items.length} live from ${sourceTag}`);
+    } else if (localHits.length) {
+      renderSearchList(localHits, q, `${localHits.length} local matches`);
+    } else {
+      renderSearchList([], q);
+    }
+  };
+
+  // 1) Native Android APK live Google News search bridge
+  if (window.NewSAndroid && typeof window.NewSAndroid.searchNews === 'function') {
+    window.__onNativeSearch = (payload) => {
+      if (payload?.query && payload.query.trim().toLowerCase() !== q.toLowerCase()) return;
+      handleResults(payload?.items || [], 'Google News');
+    };
+    window.NewSAndroid.searchNews(q);
+    return;
+  }
+
+  // 2) Node.js server live Google News search
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      handleResults(data.items || [], 'Google News');
+      return;
+    }
+  } catch {}
+  handleResults([], 'Local');
+}
+
+function ballBadgeClass(badge) {
+  if (badge === 'W') return 'W';
+  if (badge === '6') return 'six';
+  if (badge === '4') return 'four';
+  return '';
+}
+
+function renderMatchTabContent(match, tab) {
+  if (tab === 'scorecard') {
+    if (!match.innings || !match.innings.length) {
+      return `<div class="takeaway-box"><strong>Match Preview</strong><span>Full innings scorecard updates automatically once play begins. ${escapeHtml(match.toss || '')}</span></div>`;
+    }
+    return match.innings.map((inn) => `
+      <h3 class="politics-col-title" style="margin-top:8px">${escapeHtml(inn.title)}</h3>
+      <div class="sc-table-wrap">
+        <table class="sc-table">
+          <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
+          <tbody>
+            ${inn.batting.map((row) => `<tr>
+              <td><strong>${escapeHtml(row[0])}</strong><span class="sc-dismissal">${escapeHtml(row[1])}</span></td>
+              <td><strong>${escapeHtml(row[2])}</strong></td>
+              <td>${escapeHtml(row[3])}</td>
+              <td>${escapeHtml(row[4])}</td>
+              <td>${escapeHtml(row[5])}</td>
+              <td>${escapeHtml(row[6])}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="sc-fow"><strong>Fall of Wickets:</strong> ${escapeHtml(inn.fow)}</div>
+      <div class="sc-table-wrap">
+        <table class="sc-table">
+          <thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
+          <tbody>
+            ${inn.bowling.map((row) => `<tr>
+              <td><strong>${escapeHtml(row[0])}</strong></td>
+              <td>${escapeHtml(row[1])}</td>
+              <td>${escapeHtml(row[2])}</td>
+              <td>${escapeHtml(row[3])}</td>
+              <td><strong>${escapeHtml(row[4])}</strong></td>
+              <td>${escapeHtml(row[5])}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    `).join('');
+  }
+
+  if (tab === 'info') {
+    const miles = (match.milestones || []).map((m) => `<li>${escapeHtml(m)}</li>`).join('');
+    const squads = (match.squads || []).map((s) => `<div class="takeaway-box"><strong>${escapeHtml(s.team)}</strong><span>${escapeHtml(s.players)}</span></div>`).join('');
+    return `
+      <div class="sc-fow"><strong>Venue:</strong> ${escapeHtml(match.venue || 'TBA')}<br><strong>Toss / Timing:</strong> ${escapeHtml(match.toss || 'TBA')}</div>
+      ${match.potm ? `<div class="takeaway-box"><strong>Star Performer / Spotlight</strong><span>${escapeHtml(match.potm)}</span></div>` : ''}
+      ${miles ? `<h3 class="politics-col-title">Key Milestones &amp; Highlights</h3><ul class="ai-brief-list" style="margin-bottom:18px">${miles}</ul>` : ''}
+      ${squads}
+    `;
+  }
+
+  // Default: Live Commentary
+  const comm = match.commentary || [];
+  return `<div class="comm-list">
+    ${comm.map((c) => `<div class="comm-row">
+      <span class="comm-over">${escapeHtml(c.over)}</span>
+      <span class="ball-badge ${ballBadgeClass(c.badge)}">${escapeHtml(c.badge)}</span>
+      <span>${escapeHtml(c.text)}</span>
+    </div>`).join('')}
+  </div>`;
+}
+
+function openMatchDrawer(matchIdx, activeTab = 'commentary') {
+  const scores = state.data.sections.games?.scores || [];
+  const match = scores[matchIdx];
+  if (!match) return;
+  state.activeMatchIdx = matchIdx;
+  $('match-drawer-kicker').textContent = `${match.series.toUpperCase()} • ${match.status}`;
+  $('match-drawer-body').innerHTML = `
+    <div class="match-hero-box">
+      <div class="match-score-line"><span>${escapeHtml(match.teamA)}</span><span>${escapeHtml(match.scoreA)}</span></div>
+      <div class="match-score-line"><span>${escapeHtml(match.teamB)}</span><span>${escapeHtml(match.scoreB)}</span></div>
+      <div class="story-meta" style="margin-top:8px">${escapeHtml(match.venue || '')}</div>
+      ${match.potm ? `<div style="margin-top:8px; font-size:0.8rem; color:var(--accent); font-weight:600">${escapeHtml(match.potm)}</div>` : ''}
+    </div>
+    <div class="match-tabs">
+      <button class="match-tab ${activeTab === 'commentary' ? 'active' : ''}" type="button" data-match-tab="commentary">Commentary</button>
+      <button class="match-tab ${activeTab === 'scorecard' ? 'active' : ''}" type="button" data-match-tab="scorecard">Scorecard</button>
+      <button class="match-tab ${activeTab === 'info' ? 'active' : ''}" type="button" data-match-tab="info">Info &amp; XIs</button>
+    </div>
+    <div id="match-tab-content">${renderMatchTabContent(match, activeTab)}</div>
+  `;
+  $('match-overlay').hidden = false;
+}
+
+function openVideoModal(videoId, title, source, time) {
+  if (!videoId) return;
+  $('video-modal-source').textContent = `${(source || 'NEWS VIDEO').toUpperCase()} • PLAYING IN-APP`;
+  $('video-modal-title').textContent = title || 'News Video Briefing';
+  $('video-modal-time').textContent = time || 'Latest';
+  $('video-iframe').src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&rel=0`;
+  $('video-overlay').hidden = false;
+}
+
+function closeVideoModal() {
+  $('video-iframe').src = 'about:blank';
+  $('video-overlay').hidden = true;
 }
 
 // Horizontal-only pill sync so vertical mobile touch scrolling is NEVER hijacked or stuck!
@@ -1150,11 +1400,39 @@ function init() {
 
   $('btn-search').addEventListener('click', () => {
     $('search-overlay').hidden = false;
-    renderSearchResults('');
+    renderSearchResults($('search-input').value || '');
     setTimeout(() => $('search-input').focus(), 40);
   });
   $('search-close-btn').addEventListener('click', () => ($('search-overlay').hidden = true));
-  $('search-input').addEventListener('input', (e) => renderSearchResults(e.target.value));
+  $('search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runLiveSearch($('search-input').value);
+  });
+  let searchDebounce = null;
+  $('search-input').addEventListener('input', (e) => {
+    const val = e.target.value;
+    renderSearchResults(val);
+    clearTimeout(searchDebounce);
+    if (val.trim().length >= 3) {
+      searchDebounce = setTimeout(() => runLiveSearch(val), 480);
+    }
+  });
+
+  $('match-close-btn').addEventListener('click', () => ($('match-overlay').hidden = true));
+  $('video-close-btn').addEventListener('click', closeVideoModal);
+
+  // Also load fresh YouTube news videos in web server mode on startup
+  if (!window.NewSAndroid) {
+    fetch('/api/videos', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.videos) && d.videos.length) {
+          state.data.videos = d.videos;
+          renderAllIslands('world');
+        }
+      })
+      .catch(() => {});
+  }
 
   $('btn-bookmarks').addEventListener('click', openBookmarks);
   $('bookmarks-close-btn').addEventListener('click', () => ($('bookmarks-overlay').hidden = true));
@@ -1218,12 +1496,16 @@ function init() {
   // Backdrop click & keyboard shortcuts
   document.querySelectorAll('.overlay').forEach((ov) => {
     ov.addEventListener('click', (e) => {
-      if (e.target === ov) ov.hidden = true;
+      if (e.target === ov) {
+        if (ov.id === 'video-overlay') closeVideoModal();
+        else ov.hidden = true;
+      }
     });
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      closeVideoModal();
       document.querySelectorAll('.overlay').forEach((ov) => (ov.hidden = true));
     } else if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
       e.preventDefault();
@@ -1233,8 +1515,38 @@ function init() {
     }
   });
 
-  // Delegated clicks inside islands, ticker, search, bookmarks, reader
+  // Delegated clicks inside islands, ticker, search, bookmarks, match drawer, video player, reader
   document.body.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-search-chip]');
+    if (chip) {
+      $('search-input').value = chip.dataset.searchChip;
+      runLiveSearch(chip.dataset.searchChip);
+      return;
+    }
+
+    const matchCard = e.target.closest('[data-match-idx]');
+    if (matchCard) {
+      openMatchDrawer(Number(matchCard.dataset.matchIdx), 'commentary');
+      return;
+    }
+
+    const matchTab = e.target.closest('[data-match-tab]');
+    if (matchTab && typeof state.activeMatchIdx === 'number') {
+      openMatchDrawer(state.activeMatchIdx, matchTab.dataset.matchTab);
+      return;
+    }
+
+    const videoCard = e.target.closest('[data-video-id]');
+    if (videoCard) {
+      openVideoModal(
+        videoCard.dataset.videoId,
+        videoCard.dataset.videoTitle,
+        videoCard.dataset.videoSource,
+        videoCard.dataset.videoTime
+      );
+      return;
+    }
+
     const nextStory = e.target.closest('[data-reader-next]');
     if (nextStory) {
       openReader(nextStory.dataset.readerNext);
