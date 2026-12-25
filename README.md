@@ -21,9 +21,9 @@ A warm editorial, floating-island news web app featuring live top-bar navigation
 
 ## Android APK (v2.0.0)
 
-Download the signed, installable APK directly from this repository:
+Download the signed, installable APK directly from this repository (or the **Releases** tab):
 
-- **`android/releases/NewS-Global-AI-v1.0.apk`** (`com.news.globalai` `v2.0.0`, `versionCode 3`, Android 7.0+ / API 24+)
+- **`android/releases/NewS-Global-AI-v2.0.apk`** (`com.news.globalai` `v2.0.0`, `versionCode 3`, Android 7.0+ / API 24+)
 
 Key v2.0.0 highlights:
 - **Proper Android 15 safe-area insets** (`WindowInsets` for status bar, camera punch-hole & bottom gesture bar)
