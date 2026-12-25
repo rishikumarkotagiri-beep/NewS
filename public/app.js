@@ -125,6 +125,53 @@ async function refreshNews({ section = null, silent = false } = {}) {
     if (island) island.classList.add('refreshing');
   }
 
+  // Native Android APK bridge: fetch live RSS & FX on Java background thread (no CORS limits)
+  if (window.NewSAndroid && typeof window.NewSAndroid.refreshNews === 'function') {
+    window.__onNativeNews = (payload) => {
+      let upgraded = false;
+      if (payload?.sections) {
+        for (const [secId, liveItems] of Object.entries(payload.sections)) {
+          const target = state.data.sections[secId];
+          if (target && Array.isArray(liveItems) && liveItems.length) {
+            const existingLead = target.articles?.[0];
+            if (existingLead?.image) liveItems[0].image = existingLead.image;
+            target.articles = liveItems;
+            target.sourceMode = 'live';
+            target.aiSummary = liveItems.slice(0, 3).map((a) => `${a.title} — ${a.source}`);
+            upgraded = true;
+          }
+        }
+      }
+      if (Array.isArray(payload?.ticker) && payload.ticker.length >= 3) {
+        state.data.ticker = [...payload.ticker, ...(state.data.ticker || []).slice(0, 4)];
+      }
+      if (Array.isArray(payload?.currencies) && state.data.sections.bullion) {
+        state.data.sections.bullion.currencies = payload.currencies;
+        state.data.sections.bullion.fxLive = true;
+        upgraded = true;
+      }
+      if (section) delete state.aiBriefCache[section];
+      else state.aiBriefCache = {};
+      state.lastUpdated = new Date();
+      renderTicker();
+      renderAllIslands();
+      if (upgraded) {
+        setSyncUI('live', `Live • ${payload.updatedAt || formatTimeStamp(state.lastUpdated)}`);
+        if (!silent) showToast(section ? `Refreshed ${state.data.sections[section]?.title} with live feed` : 'Fresh world headlines loaded');
+      } else {
+        setSyncUI('snapshot', `Verified • ${formatTimeStamp(state.lastUpdated)}`);
+        if (!silent) showToast('Offline • showing verified Dec 25, 2026 edition');
+      }
+      btn.classList.remove('loading');
+      if (section) {
+        const island = document.getElementById(`section-${section}`);
+        if (island) island.classList.remove('refreshing');
+      }
+    };
+    window.NewSAndroid.refreshNews(section || '');
+    return;
+  }
+
   let upgraded = false;
   try {
     const query = section ? `?refresh=1&section=${encodeURIComponent(section)}` : '?refresh=1';
@@ -849,9 +896,16 @@ function applyAutoRefresh(ms) {
    Event Delegation & Bootstrap
    ============================================================================ */
 
+function syncNativeTheme(theme) {
+  if (window.NewSAndroid && typeof window.NewSAndroid.setTheme === 'function') {
+    try { window.NewSAndroid.setTheme(theme); } catch {}
+  }
+}
+
 function initTheme() {
   const saved = localStorage.getItem(STORAGE_KEYS.theme) || 'light';
   document.documentElement.setAttribute('data-theme', saved);
+  syncNativeTheme(saved);
 }
 
 function init() {
@@ -875,6 +929,7 @@ function init() {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem(STORAGE_KEYS.theme, next);
+    syncNativeTheme(next);
   });
 
   $('btn-search').addEventListener('click', () => {

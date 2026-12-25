@@ -19,15 +19,27 @@ A warm editorial, floating-island news web app featuring live top-bar navigation
 - **AI Briefings** — per-island 3-bullet synthesized takeaways powered by optional Google Gemini API (`GEMINI_API_KEY` on server or entered directly in the UI's AI Settings panel), with clean extractive fallback when no key is set
 - **Instant Search, Bookmarks & Reader Drawer** with copy-link support
 
-## Run Locally
+## Android APK
+
+Download the signed, installable APK directly from this repository:
+
+- **`android/releases/NewS-Global-AI-v1.0.apk`** (`com.news.globalai`, Android 7.0+ / API 24+)
+
+The APK bundles the complete floating-island UI and verified snapshot for instant offline startup, plus a native Java RSS & FX bridge that fetches live Google News, BBC, and `open.er-api.com` exchange rates when you tap **Refresh** (no separate backend server needed on your phone).
+
+To rebuild the APK from source (requires Android SDK Build-Tools 35, Platform 35, and JDK 11+):
+
+```bash
+./android/build-apk.sh
+```
+
+## Run Web App Locally
 
 Requires **Node.js 20+** (zero external npm dependencies needed).
 
 ```bash
 npm start
 ```
-
-Open `http://localhost:3000`.
 
 ### Optional: Enable Live Gemini AI Briefings
 
