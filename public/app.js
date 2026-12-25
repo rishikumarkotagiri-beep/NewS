@@ -892,25 +892,130 @@ function bindDynamicCalculators() {
   }
 }
 
-function openReader(articleId) {
+function getNextArticleId(currentId) {
+  const flat = allArticlesFlat();
+  const idx = flat.findIndex((x) => x.article.id === currentId);
+  if (idx < 0 || !flat.length) return null;
+  return flat[(idx + 1) % flat.length].article.id;
+}
+
+function renderReaderParagraphs(paragraphs = [], fallbackText = '') {
+  if (paragraphs && paragraphs.length) {
+    return paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('');
+  }
+  const chunks = String(fallbackText || '')
+    .split(/(?<=[.!?])\s+(?=[A-Z])/)
+    .reduce((acc, sent) => {
+      const last = acc[acc.length - 1];
+      if (!last || last.length > 260) acc.push(sent);
+      else acc[acc.length - 1] = `${last} ${sent}`;
+      return acc;
+    }, []);
+  return chunks.filter(Boolean).map((p) => `<p>${escapeHtml(p)}</p>`).join('');
+}
+
+function applyReaderFontSize(px) {
+  const clamped = Math.min(24, Math.max(14, px));
+  state.readerFontPx = clamped;
+  localStorage.setItem('news_reader_font_px', String(clamped));
+  document.documentElement.style.setProperty('--reader-font-size', `${clamped}px`);
+}
+
+function finishReaderLoad(articleId, payload) {
+  if (!state.activeArticle || state.activeArticle.id !== articleId) return;
+  const statusEl = $('reader-status');
+  const bodyEl = $('reader-article-body');
+  const shimmerEl = $('reader-shimmer');
+  if (shimmerEl) shimmerEl.remove();
+
+  const paras = Array.isArray(payload?.paragraphs) ? payload.paragraphs : [];
+  if (paras.length) {
+    state.articleCache = state.articleCache || {};
+    state.articleCache[articleId] = { paragraphs: paras, image: payload.image || '' };
+    state.activeArticle.fullText = paras.join('\n\n');
+    if (bodyEl) bodyEl.innerHTML = renderReaderParagraphs(paras);
+    if (statusEl) {
+      statusEl.className = 'reader-status-bar';
+      statusEl.textContent = `Full article loaded in-app • ${paras.length} paragraphs`;
+    }
+    const imgEl = $('reader-hero-img');
+    if (payload.image && payload.image.startsWith('http') && imgEl && !imgEl.dataset.upgraded) {
+      imgEl.src = payload.image;
+      imgEl.dataset.upgraded = '1';
+    }
+  } else if (statusEl) {
+    statusEl.className = 'reader-status-bar';
+    statusEl.textContent = 'Complete in-app summary & key points';
+  }
+}
+
+async function openReader(articleId) {
   const hit = findArticleById(articleId);
   if (!hit) return;
   const { article, section } = hit;
   state.activeArticle = { ...article, sectionTitle: section.title };
+  state.articleCache = state.articleCache || {};
+
+  const savedPx = Number(localStorage.getItem('news_reader_font_px')) || 17;
+  applyReaderFontSize(savedPx);
 
   $('reader-kicker').textContent = `${section.title.toUpperCase()} • ${article.tag || 'DISPATCH'}`;
   const isSaved = state.bookmarks.some((b) => b.id === article.id);
   $('reader-bookmark-btn').style.color = isSaved ? 'var(--accent)' : '';
 
+  const nextId = getNextArticleId(article.id);
+  const initialText = article.bodyPreview || article.summary || '';
+  const cached = state.articleCache[article.id];
+  const needsFetch = !cached && article.url && (article.url.startsWith('http://') || article.url.startsWith('https://'));
+
   $('reader-body').innerHTML = `
-    ${article.image ? `<img class="reader-image" src="${escapeHtml(article.image)}" alt="${escapeHtml(article.title)}">` : ''}
+    ${article.image ? `<img class="reader-image" id="reader-hero-img" src="${escapeHtml(article.image)}" alt="${escapeHtml(article.title)}">` : ''}
     <h2 class="reader-title" id="reader-title">${escapeHtml(article.title)}</h2>
     <div class="reader-meta"><strong>${escapeHtml(article.source || 'Wire')}</strong> • ${escapeHtml(article.time || 'Today')}${article.region ? ` • ${escapeHtml(article.region)}` : ''}</div>
-    <p class="reader-summary">${escapeHtml(article.summary)}</p>
+    <div class="reader-status-bar ${needsFetch ? 'loading' : ''}" id="reader-status">
+      ${cached ? `Full article loaded in-app • ${cached.paragraphs.length} paragraphs` : needsFetch ? 'Loading full news inside NewS…' : 'Complete in-app dispatch'}
+    </div>
     ${article.takeaway ? `<div class="takeaway-box"><strong>Editorial Quick Take</strong><span>${escapeHtml(article.takeaway)}</span></div>` : ''}
-    ${article.url && article.url !== '#' ? `<a class="primary-btn" href="${escapeHtml(article.url)}" target="_blank" rel="noopener noreferrer">Open Original Coverage ↗</a>` : ''}
+    <div class="reader-article-body" id="reader-article-body">
+      ${cached ? renderReaderParagraphs(cached.paragraphs) : renderReaderParagraphs([], initialText)}
+    </div>
+    ${needsFetch ? `<div class="shimmer-stack" id="reader-shimmer" aria-hidden="true">
+      <div class="shimmer-line"></div>
+      <div class="shimmer-line"></div>
+      <div class="shimmer-line short"></div>
+    </div>` : ''}
+    <div class="reader-end-actions">
+      <button class="ghost-btn" type="button" id="reader-back-inline">← Back to Feed</button>
+      ${nextId ? `<button class="primary-btn" type="button" data-reader-next="${escapeHtml(nextId)}">Next Story →</button>` : ''}
+    </div>
+    <p class="inapp-note">Reading directly inside NewS • No external links or browser redirects.</p>
   `;
+  const drawerBody = $('reader-body');
+  drawerBody.scrollTop = 0;
   $('reader-overlay').hidden = false;
+
+  const backInline = $('reader-back-inline');
+  if (backInline) backInline.addEventListener('click', () => ($('reader-overlay').hidden = true));
+
+  if (!needsFetch) return;
+
+  // 1) Native Android APK full-article extractor (no CORS, stays 100% in-app)
+  if (window.NewSAndroid && typeof window.NewSAndroid.fetchFullArticle === 'function') {
+    window.__onNativeArticle = (payload) => finishReaderLoad(payload?.articleId, payload);
+    window.NewSAndroid.fetchFullArticle(article.id, article.url);
+    return;
+  }
+
+  // 2) Node.js server full-article extractor
+  try {
+    const res = await fetch(`/api/article?url=${encodeURIComponent(article.url)}`, { cache: 'no-store' });
+    if (res.ok) {
+      const payload = await res.json();
+      finishReaderLoad(article.id, payload);
+      return;
+    }
+  } catch {}
+  finishReaderLoad(article.id, { ok: false, paragraphs: [] });
 }
 
 function toggleBookmarkCurrent() {
@@ -932,7 +1037,7 @@ function toggleBookmarkCurrent() {
 function openBookmarks() {
   const body = $('bookmarks-body');
   if (!state.bookmarks.length) {
-    body.innerHTML = `<p style="color:var(--ink-muted)">No saved stories yet. Click any headline and hit the bookmark icon to keep it here.</p>`;
+    body.innerHTML = `<p style="color:var(--ink-muted)">No saved stories yet. Tap any headline and hit the bookmark icon to keep it here.</p>`;
   } else {
     body.innerHTML = `<div class="compact-list">${state.bookmarks.map((b) => `
       <div class="compact-item story-clickable" data-saved-id="${escapeHtml(b.id)}">
@@ -951,7 +1056,7 @@ function renderSearchResults(q = '') {
     return `${article.title} ${article.summary} ${article.source} ${article.tag} ${section.title}`
       .toLowerCase()
       .includes(term);
-  }).slice(0, 12);
+  }).slice(0, 18);
 
   $('search-results').innerHTML = hits.length
     ? hits.map(({ article, section }) => `<div class="search-hit" data-search-id="${escapeHtml(article.id)}">
@@ -961,26 +1066,36 @@ function renderSearchResults(q = '') {
     : `<p style="padding:12px; color:var(--ink-muted)">No headlines match "${escapeHtml(q)}".</p>`;
 }
 
+// Horizontal-only pill sync so vertical mobile touch scrolling is NEVER hijacked or stuck!
 let sectionObserver = null;
 function observeSections() {
   if (sectionObserver) sectionObserver.disconnect();
   const navPills = document.querySelectorAll('.nav-pill');
+  const track = $('section-nav-track');
+  let lastActive = null;
+
   sectionObserver = new IntersectionObserver(
     (entries) => {
+      let best = null;
       for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const id = entry.target.dataset.section;
-          navPills.forEach((pill) => {
-            const active = pill.dataset.target === id;
-            pill.classList.toggle('active', active);
-            if (active) {
-              pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-            }
-          });
+        if (entry.isIntersecting && (!best || entry.intersectionRatio > best.intersectionRatio)) {
+          best = entry;
         }
       }
+      if (!best) return;
+      const id = best.target.dataset.section;
+      if (id === lastActive) return;
+      lastActive = id;
+      navPills.forEach((pill) => {
+        const active = pill.dataset.target === id;
+        pill.classList.toggle('active', active);
+        if (active && track) {
+          const left = pill.offsetLeft - track.clientWidth / 2 + pill.clientWidth / 2;
+          track.scrollTo({ left: Math.max(0, left), behavior: 'auto' });
+        }
+      });
     },
-    { rootMargin: '-140px 0px -60% 0px', threshold: 0.05 }
+    { rootMargin: '-120px 0px -45% 0px', threshold: [0.05, 0.25] }
   );
   document.querySelectorAll('.island[data-section]').forEach((el) => sectionObserver.observe(el));
 }
@@ -1045,15 +1160,36 @@ function init() {
   $('bookmarks-close-btn').addEventListener('click', () => ($('bookmarks-overlay').hidden = true));
 
   $('reader-close-btn').addEventListener('click', () => ($('reader-overlay').hidden = true));
+  $('reader-font-dec').addEventListener('click', () => applyReaderFontSize((state.readerFontPx || 17) - 2));
+  $('reader-font-inc').addEventListener('click', () => applyReaderFontSize((state.readerFontPx || 17) + 2));
   $('reader-bookmark-btn').addEventListener('click', toggleBookmarkCurrent);
   $('reader-copy-btn').addEventListener('click', async () => {
     if (!state.activeArticle) return;
+    const text = `${state.activeArticle.title}\n\n${state.activeArticle.fullText || state.activeArticle.bodyPreview || state.activeArticle.summary}`;
     try {
-      await navigator.clipboard.writeText(`${state.activeArticle.title} — ${state.activeArticle.url || location.href}`);
-      showToast('Copied headline link');
+      await navigator.clipboard.writeText(text);
+      showToast('Copied article text');
     } catch {
-      showToast('Unable to copy link');
+      showToast('Unable to copy text');
     }
+  });
+
+  // Accurate smooth scroll helper for nav pills & ticker jumps (never gets stuck behind sticky header)
+  function scrollToSection(sectionId) {
+    const target = document.getElementById(`section-${sectionId}`);
+    if (!target) return;
+    const header = $('masthead');
+    const offset = (header ? header.offsetHeight : 110) + 10;
+    const y = Math.max(0, target.getBoundingClientRect().top + window.scrollY - offset);
+    window.scrollTo({ top: y, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('.nav-pill').forEach((pill) => {
+    pill.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.querySelectorAll('.nav-pill').forEach((p) => p.classList.toggle('active', p === pill));
+      scrollToSection(pill.dataset.target);
+    });
   });
 
   $('btn-ai-settings').addEventListener('click', () => {
@@ -1097,12 +1233,17 @@ function init() {
     }
   });
 
-  // Delegated clicks inside islands, ticker, search, bookmarks
+  // Delegated clicks inside islands, ticker, search, bookmarks, reader
   document.body.addEventListener('click', (e) => {
+    const nextStory = e.target.closest('[data-reader-next]');
+    if (nextStory) {
+      openReader(nextStory.dataset.readerNext);
+      return;
+    }
+
     const jump = e.target.closest('[data-jump-section]');
     if (jump) {
-      const target = document.getElementById(`section-${jump.dataset.jumpSection}`);
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToSection(jump.dataset.jumpSection);
       return;
     }
 
@@ -1121,7 +1262,7 @@ function init() {
     const filterBtn = e.target.closest('[data-filter-section]');
     if (filterBtn) {
       state.filters[filterBtn.dataset.filterSection] = filterBtn.dataset.filterVal;
-      renderAllIslands();
+      renderAllIslands(filterBtn.dataset.filterSection);
       return;
     }
 

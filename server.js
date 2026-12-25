@@ -25,37 +25,42 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
-// Public RSS feeds mapped to the 7 floating section islands (multiple sources for rich fresh rotation)
+// Direct publisher RSS feeds (real article URLs + rich summaries so full articles render inside our app!)
 const SECTION_FEEDS = {
   world: [
-    'https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en',
-    'https://feeds.bbci.co.uk/news/world/rss.xml',
-    'https://www.thehindu.com/news/international/feeder/default.rss',
-    'https://www.aljazeera.com/xml/rss/all.xml',
+    { source: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+    { source: 'Al Jazeera', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
+    { source: 'The Hindu', url: 'https://www.thehindu.com/news/international/feeder/default.rss' },
   ],
   politics: [
-    'https://news.google.com/rss/search?q=global+politics+OR+India+politics&hl=en-IN&gl=IN&ceid=IN:en',
-    'https://www.thehindu.com/news/national/feeder/default.rss',
+    { source: 'The Hindu', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
+    { source: 'BBC Politics', url: 'https://feeds.bbci.co.uk/news/politics/rss.xml' },
+    { source: 'Al Jazeera', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
   ],
   games: [
-    'https://news.google.com/rss/search?q=video+games+OR+cricket+news&hl=en-IN&gl=IN&ceid=IN:en',
-    'https://news.google.com/rss/search?q=India+cricket+match+OR+IPL+OR+PS5+PC+games&hl=en-IN&gl=IN&ceid=IN:en',
+    { source: 'The Hindu Sport', url: 'https://www.thehindu.com/sport/cricket/feeder/default.rss' },
+    { source: 'IGN', url: 'https://feeds.feedburner.com/ign/games-all' },
+    { source: 'GameSpot', url: 'https://www.gamespot.com/feeds/mashup/' },
   ],
   india: [
-    'https://news.google.com/rss/headlines/section/topic/NATION?hl=en-IN&gl=IN&ceid=IN:en',
-    'https://www.thehindu.com/news/national/feeder/default.rss',
+    { source: 'The Hindu', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
+    { source: 'Economic Times', url: 'https://economictimes.indiatimes.com/news/india/rssfeeds/81582957.cms' },
+    { source: 'Livemint', url: 'https://www.livemint.com/rss/news' },
   ],
   markets: [
-    'https://news.google.com/rss/search?q=Sensex+Nifty+stock+market+India&hl=en-IN&gl=IN&ceid=IN:en',
-    'https://news.google.com/rss/search?q=NSE+BSE+Indian+economy+business&hl=en-IN&gl=IN&ceid=IN:en',
+    { source: 'Livemint', url: 'https://www.livemint.com/rss/markets' },
+    { source: 'Economic Times', url: 'https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms' },
+    { source: 'The Hindu Business', url: 'https://www.thehindu.com/business/markets/feeder/default.rss' },
   ],
   bullion: [
-    'https://news.google.com/rss/search?q=gold+silver+rate+India+USD+INR&hl=en-IN&gl=IN&ceid=IN:en',
-    'https://news.google.com/rss/search?q=gold+price+silver+price+rupee+dollar&hl=en-IN&gl=IN&ceid=IN:en',
+    { source: 'Economic Times', url: 'https://economictimes.indiatimes.com/markets/commodities/rssfeeds/1808152121.cms' },
+    { source: 'Livemint Money', url: 'https://www.livemint.com/rss/money' },
+    { source: 'The Hindu Business', url: 'https://www.thehindu.com/business/Economy/feeder/default.rss' },
   ],
   movies: [
-    'https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en',
-    'https://news.google.com/rss/search?q=Bollywood+Hollywood+South+cinema+OTT+release&hl=en-IN&gl=IN&ceid=IN:en',
+    { source: 'The Hindu Cinema', url: 'https://www.thehindu.com/entertainment/movies/feeder/default.rss' },
+    { source: 'BBC Culture', url: 'https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml' },
+    { source: 'The Hindu Ent.', url: 'https://www.thehindu.com/entertainment/feeder/default.rss' },
   ],
 };
 
@@ -152,44 +157,52 @@ function cleanRssSummary(rawDesc, title, source) {
   return s.length > 220 ? `${s.slice(0, 217).trim()}…` : s;
 }
 
-function parseRssItems(xml, sectionId, limit = 8) {
+function extractRawImage(block) {
+  const m1 = block.match(/<media:thumbnail[^>]+url=["']([^"']+)["']/i);
+  if (m1) return decodeEntities(m1[1]);
+  const m2 = block.match(/<media:content[^>]+url=["']([^"']+)["']/i);
+  if (m2) return decodeEntities(m2[1]);
+  const m3 = block.match(/<enclosure[^>]+url=["']([^"']+)["']/i);
+  if (m3) return decodeEntities(m3[1]);
+  return '';
+}
+
+function parseRssItems(xml, sectionId, defaultSource = 'Live Wire', limit = 28) {
   const items = [];
   const itemRegex = /<item\b[\s\S]*?<\/item>/gi;
   let match;
   while ((match = itemRegex.exec(xml)) !== null && items.length < limit) {
     const block = match[0];
-    let title = extractTag(block, 'title');
-    let source = extractTag(block, 'source');
+    const title = extractTag(block, 'title');
+    const source = extractTag(block, 'source') || defaultSource;
     const link = extractTag(block, 'link');
     const pubDate = extractTag(block, 'pubDate');
     const rawDesc = extractTag(block, 'description');
-
-    // Google News titles often end with " - Source Name"
-    if (title.includes(' - ')) {
-      const idx = title.lastIndexOf(' - ');
-      const suffix = title.slice(idx + 3).trim();
-      if (!source || suffix.toLowerCase() === source.toLowerCase() || suffix.length <= 36) {
-        if (!source) source = suffix;
-        title = title.slice(0, idx).trim();
-      }
-    }
+    const encoded = extractTag(block, 'content:encoded');
+    const img = extractRawImage(block);
 
     if (!title || title.length < 12) continue;
+
+    const richText = encoded.length > rawDesc.length ? encoded : rawDesc;
+    const fallbackSummary = richText.length >= 28 ? richText : `${title}. Reported by ${source}.`;
+    const summary = fallbackSummary.length > 210 ? `${fallbackSummary.slice(0, 207).trim()}…` : fallbackSummary;
 
     const meta = classifyLiveArticle(sectionId, title);
     const parsedTime = new Date(pubDate).getTime();
     items.push({
-      id: `${sectionId}-live-${items.length}-${Date.now().toString(36)}`,
+      id: `${sectionId}-v2-${items.length}-${Date.now().toString(36)}`,
       title,
-      summary: cleanRssSummary(rawDesc, title, source),
-      source: source || 'Live Wire',
+      summary,
+      bodyPreview: richText.length > 1000 ? richText.slice(0, 1000) : richText,
+      source,
       tag: meta.tag,
       ...(meta.category ? { category: meta.category } : {}),
       ...(meta.column ? { column: meta.column } : {}),
+      ...(img && img.startsWith('http') ? { image: img } : {}),
       region: sectionId === 'india' ? 'India' : 'Global',
       time: formatRelativeTime(pubDate),
       publishedMs: Number.isNaN(parsedTime) ? 0 : parsedTime,
-      url: link || '#',
+      url: link || '',
       isLive: true,
     });
   }
@@ -198,7 +211,7 @@ function parseRssItems(xml, sectionId, limit = 8) {
 
 function formatRelativeTime(dateStr) {
   const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return 'Just now';
+  if (Number.isNaN(d.getTime())) return 'Today';
   const diffMin = Math.max(1, Math.round((Date.now() - d.getTime()) / 60000));
   if (diffMin < 60) return `${diffMin}m ago`;
   const diffHr = Math.round(diffMin / 60);
@@ -220,7 +233,8 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6500) {
       redirect: 'follow',
       signal: controller.signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 14) NewS-Global-AI/2.0',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Cache-Control': 'no-cache',
         Pragma: 'no-cache',
         ...(options.headers || {}),
@@ -232,14 +246,62 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6500) {
   }
 }
 
+async function extractFullArticle(targetUrl) {
+  if (!targetUrl || (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://'))) {
+    return { ok: false, paragraphs: [] };
+  }
+  const res = await fetchWithTimeout(targetUrl, {}, 8500);
+  if (!res.ok) return { ok: false, paragraphs: [] };
+  const rawHtml = (await res.text()).slice(0, 700_000);
+
+  const imgMatch =
+    rawHtml.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+    rawHtml.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  const image = imgMatch ? decodeEntities(imgMatch[1]) : '';
+
+  let cleaned = rawHtml
+    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<nav\b[\s\S]*?<\/nav>/gi, ' ')
+    .replace(/<footer\b[\s\S]*?<\/footer>/gi, ' ')
+    .replace(/<header\b[\s\S]*?<\/header>/gi, ' ');
+
+  const artMatch = cleaned.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+  if (artMatch && artMatch[1].length > 500) {
+    cleaned = artMatch[1];
+  }
+
+  const skipWords = [
+    'cookie', 'subscribe', 'subscription benefits', 'unlock these', 'sign in to',
+    'log in', 'copyright', 'all rights reserved', 'follow us', 'whatsapp channel',
+    'download the app', 'advertisement', 'terms of use', 'privacy policy',
+  ];
+  const paragraphs = [];
+  const seen = new Set();
+  const pRegex = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+  let pm;
+  while ((pm = pRegex.exec(cleaned)) !== null && paragraphs.length < 16) {
+    const text = decodeEntities(pm[1]);
+    if (text.length < 55) continue;
+    const low = text.toLowerCase();
+    if (skipWords.some((w) => low.includes(w))) continue;
+    if (!seen.has(low)) {
+      seen.add(low);
+      paragraphs.push(text);
+    }
+  }
+  return { ok: paragraphs.length > 0, paragraphs, image };
+}
+
 async function fetchSectionLive(sectionId) {
-  const urls = SECTION_FEEDS[sectionId] || [];
+  const sources = SECTION_FEEDS[sectionId] || [];
   const results = await Promise.allSettled(
-    urls.map(async (url) => {
-      const res = await fetchWithTimeout(withCacheBust(url), {}, 6000);
+    sources.map(async (entry) => {
+      const res = await fetchWithTimeout(withCacheBust(entry.url), {}, 6500);
       if (!res.ok) return [];
       const xml = await res.text();
-      return parseRssItems(xml, sectionId, 32);
+      return parseRssItems(xml, sectionId, entry.source, 28);
     })
   );
 
@@ -478,6 +540,12 @@ const server = http.createServer(async (req, res) => {
       const page = Math.max(0, parseInt(reqUrl.searchParams.get('page') || '0', 10) || 0);
       const payload = await buildNewsPayload(refresh, section, page);
       return sendJson(res, 200, payload);
+    }
+
+    if (reqUrl.pathname === '/api/article' && req.method === 'GET') {
+      const targetUrl = reqUrl.searchParams.get('url') || '';
+      const article = await extractFullArticle(targetUrl);
+      return sendJson(res, 200, article);
     }
 
     if (reqUrl.pathname === '/api/ai-brief' && req.method === 'POST') {
